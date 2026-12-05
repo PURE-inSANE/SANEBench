@@ -17,7 +17,7 @@ dichte 30B-Modelle.
 
 ## Python
 
-- Standard: `py -3.12` → `C:\Users\Cheffe\AppData\Local\Programs\Python\Python312\python.exe`
+- Standard: `py -3.12` → `C:\Users\<user>\AppData\Local\Programs\Python\Python312\python.exe`
 - Zusätzlich 3.11.9 auf `PATH` (Vorsicht: `python` ≠ `py -3.12`).
 - Projekt-Venv: `C:\OpenCode\SANEBench\.venv` (Python 3.12, `requests`, `PyYAML`).
 - Kein `uv` installiert.
@@ -33,7 +33,7 @@ dichte 30B-Modelle.
 | Studio-Logs | `%USERPROFILE%\.unsloth\studio\logs\` (Ordner `logs\server` ist gesperrt) |
 | Auth-Secrets | `%USERPROFILE%\.unsloth\studio\auth\` |
 | Modell-Cache (HF) | `C:\Strata\Models\hub` (in Studio: `~/.cache`-Ersatz) |
-| Startskripte | `C:\Users\Cheffe\Scripts\` – bewusst **außerhalb** des Projekts (allgemein, nicht projektspezifisch) |
+| Startskripte | `C:\Users\<user>\Scripts\` – bewusst **außerhalb** des Projekts (allgemein, nicht projektspezifisch) |
 
 ## Rechte / Eigenheiten
 

@@ -87,7 +87,7 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 cd C:\OpenCode\SANEBench
 
 # Backend + Modell
-C:\Users\Cheffe\Scripts\start-qwen4.cmd
+C:\Users\<user>\Scripts\start-qwen4.cmd
 
 # Status
 .\.venv\Scripts\python.exe -m sanebench models

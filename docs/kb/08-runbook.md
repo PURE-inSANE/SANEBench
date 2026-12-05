@@ -20,7 +20,7 @@ cd C:\OpenCode\SANEBench
 & "$env:LOCALAPPDATA\Unsloth Studio (Desktop)\unsloth-studio.exe"
 
 # oder Startskript (lädt anschließend das Modell)
-C:\Users\Cheffe\Scripts\start-qwen4.cmd
+C:\Users\<user>\Scripts\start-qwen4.cmd
 ```
 
 Nach dem Start dauert es 10–60 s, bis Port 8888 lauscht.
@@ -76,8 +76,8 @@ Start-Process "results\<run-id>\dashboard.html"
 
 | Datei | Zweck |
 |---|---|
-| `C:\Users\Cheffe\Scripts\start-qwen4.cmd` | manuell starten + Modell laden |
-| `C:\Users\Cheffe\Scripts\start-qwen4-logon.cmd` | stiller Lauf mit Log |
+| `C:\Users\<user>\Scripts\start-qwen4.cmd` | manuell starten + Modell laden |
+| `C:\Users\<user>\Scripts\start-qwen4-logon.cmd` | stiller Lauf mit Log |
 | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Unsloth Qwen4 laden.lnk` | Autostart bei Anmeldung |
 | Desktop `Qwen4 starten.lnk` | manueller Start |
 

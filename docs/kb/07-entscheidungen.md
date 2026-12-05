@@ -26,7 +26,7 @@ Verworfen: `n_cpu_moe=30` (5,6 tok/s – schlechter als Auto).
 ## ADR-005: Ladeparameter in `profiles.yaml` + Skript, nicht „im Modell"
 **2026-12-05** · Studio persistiert Offload-Einstellungen nicht (nur `last_local_model_load`).
 Deshalb: Profile im Repo (`profiles.yaml`), `sanebench load --profile …` und
-`C:\Users\Cheffe\Scripts\unsloth-qwen4.ps1` (allgemeines Startskript, bewusst außerhalb des Repos)
+`C:\Users\<user>\Scripts\unsloth-qwen4.ps1` (allgemeines Startskript, bewusst außerhalb des Repos)
 mit denselben Werten. Verworfen: auf UI-Einstellungen verlassen
 (fällt bei jedem Reload auf `auto` zurück).
 
