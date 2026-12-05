@@ -31,7 +31,18 @@ suites/*.yaml ──► config.load_suite ──► runner.collect_tests ──�
 | `stats.py` | Wilson-Intervall, pass@1/pass^k, gewichtete Mittel | `wilson_interval`, `pass_flags`, `weighted_mean` |
 | `bundle.py` | Ergebnis-Bundle packen und Hashes prüfen | `build_bundle`, `verify_bundle` |
 | `autotune.py` | Kandidaten, Messung, Cache | `tune`, `build_candidates` |
-| `cli.py` | `models`, `load`, `run`, `replay`, `autotune`, `publish`, `verify`, `report` | `main(argv)` |
+| `cli.py` | `models`, `load`, `run`, `replay`, `autotune`, `estimate`, `publish`, `verify`, `ui`, `agent`, `backends`, `parity`, `ext`, `report` | `main(argv)` |
+| `visual.py` | Bildprüfung gegen `spec.json` (Pillow) | `check_spec` |
+| `agent.py` | Agenten-Anleitung als Text/JSON | `guide`, `as_json` |
+| `backends.py` | Backend-URLs prüfen (OpenAI-kompatibel) | `parse_backend`, `probe` |
+| `bundle.py` | Ergebnis-Bundles und Hashes | `build_bundle`, `verify_bundle` |
+| `energy.py` | Leistungsmessung (GPU/System) | `PowerSampler`, `summarize` |
+| `estimate.py` | Dauerprognose | `estimate` |
+| `extensions.py` | Community-Extensions laden/validieren | `load_extension`, `load_all` |
+| `feedback.py` | Extension-Votes, 2-von-2-Regel | `vote_summary`, `evaluate` |
+| `i18n.py` | Sprachkataloge mit Fallback | `t`, `set_language` |
+| `judge.py` | Soft-Judge (Rubric, Stichprobe) | `judge_local`, `select_items` |
+| `ui.py` | Lokale Web-UI (Setup, Autotune, Publish) | `serve` |
 | `ui.py` | Lokale Web-UI: Läufe, Setup, Autotune, Publish; JSON-API, nur Standardbibliothek | `serve`, `Handler` |
 
 ## Ergebnisformat

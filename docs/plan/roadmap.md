@@ -497,9 +497,9 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 1 OK | Fundament | `store.py` (events.jsonl + SQLite), Manifest/Hashes, `run_id`-Fingerprint, `pass^k`, Wilson-CI, Gewichte wirksam | 2 |
 | 2 OK | Executor | `compile → run → assert`, Artefakte, `pbcompiler`, `requires`, Replay-Fixtures, CI, **Referenz-Rekonstruktion (Goldbild als Ziel)** | 3–4 |
 | 3 OK | Autotune + Estimator | Kandidatengitter, Cache, Kontext-Kurve, Dauerprognose | 2 |
-| 4 | T2/T3-Items (2D-spec umgesetzt) | Fehlerinjektion, 64k/128k-Kurven, Widerspruchstests, Item-Familien | 3–4 |
-| 5 | GUI Stufe 1 | Run, Fortschritt, Tabelle/Filter, Radar/Pareto | 2 |
-| 6 | Publish + Leaderboard | Bundle, Schema, CI, Pages, Trust/Reports | 3 |
+| 4 teilweise | T2/T3-Items (2D-spec umgesetzt) | Fehlerinjektion, 64k/128k-Kurven, Widerspruchstests, Item-Familien | 3–4 |
+| 5 OK | GUI Stufe 1 | Run, Fortschritt, Tabelle/Filter, Radar/Pareto | 2 |
+| 6 teilweise | Publish + Leaderboard | Bundle, Schema, CI, Pages, Trust/Reports | 3 |
 | 7 | Bild-Track | VLM-Rubric, SSIM, Betriebsmetriken | 2–3 |
 | 8 OK | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
 | 9 OK | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**) | 2–3 |
@@ -509,7 +509,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 13 OK | Energie & Kosten | GPU-Leistung, Systemverbrauch, Wh/1k, €/1M, Cloud-Delta | 1 |
 | 14 OK | Determinismus-Canary | Doppelläufe, `nondeterministic`-Flag, Stufen-Steuerung | 0,5 |
 | 15 teilweise | Backend-Parität | Backend-Adapter, `--parity`, Differenztabelle; Harness-Vergleich (soft) | 2 |
-| 16 OK | Lokalisierung | `locales/`, `--lang`, EN-Docs, GUI-Umschalter | 1–2 |
+| 16 teilweise | Lokalisierung | `locales/`, `--lang`, EN-Docs, GUI-Umschalter | 1–2 |
 
 Gesamt ≈ 28–33 Tage; nach Paket 3 deutlich belastbarer als heute.
 
