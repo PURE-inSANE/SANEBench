@@ -245,11 +245,11 @@ der Tool-Call unvollstaendig und wird verworfen.
 
 | Stelle | Wert | Begruendung |
 |---|---|---|
-| OpenCode-Provider `limit.output` | **8192** (vorher 4096) | Code + Reasoning + Tool-Argumente in einem Turn |
-| Kontextlimit | 131072 (unveraendert) | Output zaehlt in den Kontext, keine Erhoehung noetig |
-| Runner `agentic.py` Default | **4096** je Chat-Aufruf | reine Textantworten ohne Tool-JSON |
+| OpenCode-Provider `limit.output` | **min(Kontext/2, 64k)** – bei 131072 also **65536** | Regel des Nutzers: halbe Kontextgroesse, Obergrenze 64k; keine kuenstliche Verknappung |
+| Kontextlimit | 131072 (unveraendert) | Output zaehlt in den Kontext; bei Kontextaenderung Output nach derselben Regel nachziehen |
+| Runner `agentic.py` Default | **4096** je Chat-Aufruf | bewusst kleines Budget fuer reine Textantworten ohne Tool-JSON |
 | Item `voxel-pagoda-agentic` | `max_tokens: 6000` | vollstaendiges PB-Programm in der Integration |
 
-Zusaetzlich bleiben die Worker-Antworten klein (~120 Zeilen je Baustein); dann reicht das
-Limit zuverlaessig. Ein hoeheres Limit kostet nur dann Zeit, wenn das Modell es ausschoepft –
-EOS beendet frueher.
+Das Provider-Limit ist die harte Obergrenze des Modells; die Runner-Werte sind
+Task-Budgets pro Aufruf. Ein hohes Limit kostet nur dann Zeit, wenn das Modell es
+ausschopft – EOS beendet frueher.
