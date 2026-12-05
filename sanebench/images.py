@@ -178,10 +178,57 @@ def compare_images(a_path, b_path) -> dict:
             return {"ssim": None, "mad": 0.0, "method": "pillow"}
         total = sum(abs(x - y) for x, y in zip(pixels_a, pixels_b))
         mad = (total / len(pixels_a)) / 255.0
-        return {"ssim": None, "mad": mad, "method": "pillow"}
+        ssim = _ssim_python(gray_a, gray_b)
+        return {"ssim": ssim, "mad": mad, "method": "pillow" if ssim is None else "ssim_py"}
     except Exception as exc:  # defektes Bild, fehlende Bibliothek, IO
         return {"ssim": None, "mad": None, "method": "none",
                 "error": f"{type(exc).__name__}: {exc}"}
+
+
+def _ssim_python(gray_a, gray_b, window: int = 8, data_range: float = 255.0) -> float | None:
+    """SSIM in reinem Python (kein numpy/scikit-image noetig).
+
+    Arbeitet auf Graustufenbildern gleicher Groesse, Fenster ``window x window``.
+    Grosse Bilder werden vorher auf max. 512 px Kantenlaenge verkleinert.
+    """
+    a, b = gray_a.convert("L"), gray_b.convert("L")
+    if a.size != b.size:
+        b = b.resize(a.size)
+    if max(a.size) > 512:
+        a.thumbnail((512, 512))
+        b.thumbnail((512, 512))
+    width, height = a.size
+    pa, pb = a.load(), b.load()
+    c1 = (0.01 * data_range) ** 2
+    c2 = (0.03 * data_range) ** 2
+    values = []
+    for y0 in range(0, height, window):
+        y1 = min(y0 + window, height)
+        for x0 in range(0, width, window):
+            x1 = min(x0 + window, width)
+            n = (x1 - x0) * (y1 - y0)
+            if n == 0:
+                continue
+            sa = sb = saa = sbb = sab = 0.0
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    va = pa[x, y]
+                    vb = pb[x, y]
+                    sa += va
+                    sb += vb
+                    saa += va * va
+                    sbb += vb * vb
+                    sab += va * vb
+            ma, mb = sa / n, sb / n
+            var_a = max(0.0, saa / n - ma * ma)
+            var_b = max(0.0, sbb / n - mb * mb)
+            cov = sab / n - ma * mb
+            num = (2 * ma * mb + c1) * (2 * cov + c2)
+            den = (ma * ma + mb * mb + c1) * (var_a + var_b + c2)
+            values.append(num / den if den else 0.0)
+    if not values:
+        return None
+    return sum(values) / len(values)
 
 
 def _slug(value: str) -> str:

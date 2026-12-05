@@ -206,9 +206,10 @@ vorausgesetzt. Der Track prüft zuerst das Backend und meldet ohne Endpunkt alle
     ergeben `available: False` (kein Werfen nach außen).
   - `generate_image()` sendet `POST /api/inference/images/generate` mit `{prompt, seed, size}` und
     schreibt die PNG-Bytes. Ohne Backend: `{ok: False, skipped: True, error: "kein Bild-Backend"}`.
-  - `compare_images()` nutzt SSIM, wenn `scikit-image` importierbar ist; sonst eine normalisierte
-    mittlere absolute Differenz über Pillow (`method: "pillow"`, `ssim: null`). Pillow bleibt die
-    einzige harte Abhängigkeit.
+  - `compare_images()` nutzt SSIM, wenn `scikit-image` importierbar ist; sonst eine eigene
+    SSIM-Implementierung in reinem Python (`method: "ssim_py"`, 8×8-Fenster, Bilder > 512 px
+    werden verkleinert). Die mittlere absolute Differenz (`mad`) wird immer mitgeliefert.
+    Pillow bleibt die einzige harte Abhängigkeit – kein numpy/scikit-image nötig.
   - `run_image_item()` erzeugt Prompt-Bild, vergleicht optional gegen `reference` und wertet die
     Checks aus. Ohne Backend `{skipped: True, reason: "kein Bild-Backend"}`.
 - Checks: `image_exists` (Datei > 100 B, PNG-Signatur) und `image_similarity` (`min_ssim`, Default

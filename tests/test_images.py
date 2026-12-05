@@ -30,7 +30,9 @@ class TestCompareImages(unittest.TestCase):
                 self.assertAlmostEqual(result["ssim"], 1.0, places=4)
             else:
                 self.assertEqual(result["mad"], 0.0)
-            self.assertIn(result["method"], {"skimage", "pillow"})
+            self.assertIn(result["method"], {"skimage", "ssim_py", "pillow"})
+            if result["method"] == "ssim_py":
+                self.assertIsNotNone(result["ssim"])
 
     def test_different_images(self):
         with tempfile.TemporaryDirectory() as td:
