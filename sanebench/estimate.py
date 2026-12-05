@@ -14,6 +14,12 @@ DEFAULT_PREFILL_TPS = 300.0
 DEFAULT_DECODE_TPS = 40.0
 OVERHEAD = 1.15
 
+# Deadline fuer ein Agentic-Item: aus der erwarteten Item-Dauer, aber nie unter
+# 1800 s. Fehlt eine belastbare Schaetzung, gilt genau diese Untergrenze.
+DEADLINE_MIN_S = 1800.0
+DEADLINE_FACTOR = 3.0
+DEADLINE_MARGIN_S = 300.0
+
 
 def _averages() -> dict[str, tuple[float, float]]:
     """Kategorie -> (Ø prompt_tokens, Ø completion_tokens) aus der Historie."""
@@ -68,6 +74,37 @@ def _rates() -> tuple[float, float]:
     prefill = min(max(prefill, 50.0), 2000.0)
     decode = min(max(decode, 1.0), 200.0)
     return (prefill, decode)
+
+
+def item_seconds(category: str, repeats: int = 1) -> float | None:
+    """Erwartete Dauer eines Items aus vorhandenen Werten.
+
+    Basis sind die gemessenen Token-Mittelwerte der Kategorie (SQLite) und die
+    Prefill-/Decode-Raten aus ``_rates`` (Historie, Autotune-Cache, Defaults).
+    Ohne Messwerte fuer die Kategorie gibt es bewusst **keine** Schaetzung:
+    Rueckgabe ``None`` statt einer erfundenen Zahl.
+    """
+    averages = _averages()
+    if category not in averages:
+        return None
+    prompt, completion = averages[category]
+    prefill_tps, decode_tps = _rates()
+    seconds = max(1, int(repeats)) * (
+        prompt / prefill_tps + completion / decode_tps) * OVERHEAD
+    return seconds if seconds > 0 else None
+
+
+def auto_deadline_s(category: str, repeats: int = 1) -> tuple[float, str]:
+    """Deadline fuer ein Agentic-Item plus Quelle.
+
+    Formel: ``max(1800, 3 * erwartete_item_dauer + 300)``. Ohne Schaetzung
+    greift die Untergrenze; die Quelle steht als ``estimate`` or ``fallback``
+    im Ergebnis (``deadline_source``).
+    """
+    seconds = item_seconds(category, repeats)
+    if seconds is None:
+        return DEADLINE_MIN_S, "fallback"
+    return max(DEADLINE_MIN_S, DEADLINE_FACTOR * seconds + DEADLINE_MARGIN_S), "estimate"
 
 
 def estimate(categories: list[str] | None = None, limit: int | None = None,

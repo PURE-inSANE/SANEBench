@@ -156,3 +156,4 @@ Sofortmaßnahmen unabhängig davon:
 | 2026-12-05 | Umbenennung in **SANEBench** (Paket `sanebench`, CLI `sanebench`), Pakete 13–16 (Energie, Canary, Parität, i18n) |
 | 2026-12-05 | Agentic-Run-Ordner: `agentic new/finish/list`, `run.json` (Zeit_Test_Modell, UTC, Artefakte) und Agent-Datei mit exakter Isolation pro Run |
 | 2026-12-05 | Harte Agentic-Budgets (`deadline_s`, `max_calls`, `max_total_tokens`, `max_context_tokens`, `stalled_after`): Stopp vor der Integration wird `skipped` (`agentic:<reason>`) statt Score 0; Stopp sichtbar in Report/Dashboard (KB 12 §6.1) |
+| 2026-12-05 | Agentic-Budgets umgestellt: Tokenlimit als Hauptschutz, Deadline auto aus `estimate` (`deadline_source`), `max_calls`/Compile-Runden optional |

@@ -1,9 +1,11 @@
-"""Tests für die harten Agentic-Budgets – ohne Netz und Modell, mit Fake-Chat/Uhr."""
+"""Tests fÃ¼r die Agentic-Budgets â€“ ohne Netz und Modell, mit Fake-Chat/Uhr."""
 import json
 import unittest
+from unittest import mock
 
+from sanebench import estimate as estimatemod
 from sanebench.agentic import run_agentic
-from sanebench.runner import aggregate, run_attempt, run_test
+from sanebench.runner import _agentic_deadline, aggregate, run_attempt, run_test
 from sanebench.studio import ChatResult
 
 USAGE_15 = {"prompt_tokens": 5, "completion_tokens": 10, "total_tokens": 15}
@@ -127,8 +129,91 @@ class TestBudgetNormal(unittest.TestCase):
         self.assertEqual(out["calls"], 5)
         self.assertEqual(out["final_text"], "FINAL")
         self.assertEqual(out["tokens_total"], 75)
-        self.assertEqual(out["remaining_budget"]["calls"], 12 - 5)
+        self.assertIsNone(out["remaining_budget"]["calls"])
+        self.assertIsNone(out["remaining_budget"]["deadline_s"])
         self.assertIsInstance(out["elapsed_s"], float)
+
+
+class TestBudgetUnlimited(unittest.TestCase):
+    def test_max_calls_none_never_stops_on_calls(self):
+        chat = BudgetChat([plan("A", "B", "C"), "w1", "w2", "w3", "FINAL"])
+        out = run_agentic(chat, {"prompt": "X"}, max_calls=None,
+                          clock=FakeClock([0.0]))
+        self.assertIsNone(out["stopped_reason"])
+        self.assertEqual(out["calls"], 5)
+        self.assertIsNone(out["remaining_budget"]["calls"])
+
+    def test_token_limit_still_stops_without_call_limit(self):
+        big = {"prompt_tokens": 900, "completion_tokens": 100,
+               "total_tokens": 30000}
+        chat = BudgetChat([(plan("A", "B"), big), "w1", "FINAL"])
+        out = run_agentic(chat, {"prompt": "X"}, max_calls=None,
+                          max_total_tokens=20000, clock=FakeClock([0.0]))
+        self.assertEqual(len(chat.calls), 1)
+        self.assertEqual(out["stopped_reason"], "max_tokens")
+        self.assertEqual(out["stopped_at"], "worker:s1")
+
+    def test_deadline_none_never_stops_on_time(self):
+        chat = BudgetChat([plan("A", "B"), "w1", "w2", "FINAL"])
+        clock = FakeClock([0.0, 1_000_000.0])
+        out = run_agentic(chat, {"prompt": "X"}, deadline_s=None, clock=clock)
+        self.assertIsNone(out["stopped_reason"])
+        self.assertEqual(out["calls"], 4)
+        self.assertIsNone(out["remaining_budget"]["deadline_s"])
+
+    def test_deadline_zero_means_no_deadline(self):
+        chat = BudgetChat([plan("A", "B"), "w1", "w2", "FINAL"])
+        clock = FakeClock([0.0, 1_000_000.0])
+        out = run_agentic(chat, {"prompt": "X"}, deadline_s=0, clock=clock)
+        self.assertIsNone(out["stopped_reason"])
+
+
+class TestAutoDeadline(unittest.TestCase):
+    def test_estimate_formula_and_minimum(self):
+        with mock.patch.object(estimatemod, "item_seconds", return_value=1000.0):
+            value, source = estimatemod.auto_deadline_s("coding")
+        self.assertEqual(value, 3 * 1000.0 + 300.0)
+        self.assertEqual(source, "estimate")
+        with mock.patch.object(estimatemod, "item_seconds", return_value=100.0):
+            value, source = estimatemod.auto_deadline_s("coding")
+        self.assertEqual(value, estimatemod.DEADLINE_MIN_S)
+        self.assertEqual(source, "estimate")
+
+    def test_no_estimate_falls_back_to_minimum(self):
+        with mock.patch.object(estimatemod, "item_seconds", return_value=None):
+            value, source = estimatemod.auto_deadline_s("coding")
+        self.assertEqual(value, 1800.0)
+        self.assertEqual(source, "fallback")
+
+    def test_item_override_wins(self):
+        with mock.patch.object(estimatemod, "auto_deadline_s",
+                               return_value=(4321.0, "estimate")):
+            self.assertEqual(_agentic_deadline({"deadline_s": 120}, "coding"),
+                             (120.0, "item"))
+            self.assertEqual(_agentic_deadline({"deadline_s": None}, "coding"),
+                             (None, "item"))
+            self.assertEqual(_agentic_deadline({"deadline_s": 0}, "coding"),
+                             (None, "item"))
+            self.assertEqual(_agentic_deadline({"deadline_s": "auto"}, "coding"),
+                             (4321.0, "estimate"))
+            self.assertEqual(_agentic_deadline({}, "coding"),
+                             (4321.0, "estimate"))
+
+    def test_runner_records_deadline_source(self):
+        studio = FakeStudio([plan("A"), "PAGODE"])
+        item = {
+            "id": "agentic-auto",
+            "category": "coding",
+            "prompt": "Baue eine Pagode",
+            "checks": [{"contains": "PAGODE"}],
+            "agentic": {"max_subtasks": 1},
+        }
+        with mock.patch.object(estimatemod, "item_seconds", return_value=100.0):
+            res = run_attempt(studio, "fake/model", item, "coding", 1)
+        self.assertEqual(res["agentic"]["deadline_source"], "estimate")
+        self.assertEqual(res["agentic"]["deadline_s"], 1800.0)
+        self.assertEqual(res["agentic"]["budgets"]["deadline_source"], "estimate")
+        self.assertIsNone(res["agentic"]["budgets"]["max_calls"])
 
 
 class TestRunnerBudget(unittest.TestCase):

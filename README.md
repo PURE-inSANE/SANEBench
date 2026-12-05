@@ -206,11 +206,13 @@ Einzel-Item. Plan, Runden, Calls und Tokens stehen in `summary.json` unter `agen
 **nicht** in Score oder `overall` ein. Ohne gültigen Plan greift nach einem Reparaturversuch ein
 degradierter Fallback (eine Subtask = Gesamtaufgabe). Kein rekursiver Agent, keine Tools, kein Netz.
 
-Für kleine/langsame Modelle lassen sich harte Budgets direkt am Item setzen (Defaults: 900 s,
-12 Calls, 60000 Tokens, 48000 Kontext-Tokens, 2 identische Antworten):
+Budgets stehen direkt am Item. Hauptschutz ist das Tokenlimit (Default 60000); die Deadline
+kommt standardmäßig aus dem Estimate (`max(1800, 3 * Item-Dauer + 300)`). Calls und
+Compile-Runden sind optional:
 
 ```yaml
-agentic: {deadline_s: 300, max_calls: 6}
+agentic: {deadline_s: auto, max_total_tokens: 30000}
+agentic: {deadline_s: 300, max_calls: 6}   # Item-Override gewinnt
 ```
 
 Ein Stopp vor der Integration wird als `skipped` mit `skip_reason: agentic:<reason>` gewertet,

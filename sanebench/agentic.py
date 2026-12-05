@@ -21,10 +21,11 @@ import re
 import time
 from typing import Any, Callable
 
-# Harte Defaults gegen "Totlaufen" kleiner/langsamer Modelle. Alle Werte sind
-# Obergrenzen; gemessen wird nur mit gemeldeten usage-Werten bzw. der Uhr.
-DEFAULT_DEADLINE_S = 900.0
-DEFAULT_MAX_CALLS = 12
+# Schutz gegen "Totlaufen" kleiner/langsamer Modelle. Hauptschutz ist das
+# Tokenbudget; die Wanduhr ist im Kern optional (None) und wird vom Runner aus
+# dem Estimate abgeleitet. Zaehler bleiben, damit nichts still abgeschnitten wird.
+DEFAULT_DEADLINE_S = None
+DEFAULT_MAX_CALLS = None
 DEFAULT_MAX_TOTAL_TOKENS = 60000
 DEFAULT_MAX_CONTEXT_TOKENS = 48000
 DEFAULT_STALLED_AFTER = 2
@@ -223,8 +224,8 @@ def _as_int(value: Any, default: int, minimum: int) -> int:
 def run_agentic(chat: Callable[..., dict], item: dict, max_subtasks: int = 4,
                 max_rounds: int = 2, max_tokens: int = 4096,
                 validate: Callable[[str], bool] | None = None,
-                deadline_s: float | None = DEFAULT_DEADLINE_S,
-                max_calls: int = DEFAULT_MAX_CALLS,
+                deadline_s: float | None = None,
+                max_calls: int | None = None,
                 max_total_tokens: int = DEFAULT_MAX_TOTAL_TOKENS,
                 max_context_tokens: int = DEFAULT_MAX_CONTEXT_TOKENS,
                 stalled_after: int = DEFAULT_STALLED_AFTER,
@@ -235,14 +236,14 @@ def run_agentic(chat: Callable[..., dict], item: dict, max_subtasks: int = 4,
     ``{"text": str, "usage": dict}``. Jeder Fehler wird gesammelt; die Funktion
     wirft nicht.
 
-    Harte Budgets werden vor jedem Chat-Aufruf geprÃ¼ft (nur gemeldete
-    ``usage``-Werte, nichts geschÃ¤tzt): ``deadline_s`` Wanduhr seit Start,
-    ``max_calls`` Aufrufe, ``max_total_tokens`` als Summe,
-    ``max_context_tokens`` als gemeldete ``prompt_tokens`` des letzten Aufrufs
-    und ``stalled_after`` identische Antworten in Folge. Bei Ãœberschreitung
-    endet der Lauf mit ``stopped_reason``; ein weiterer Aufruf findet nicht
-    statt. ``clock`` dient Tests als injizierbare Uhr (Default:
-    ``time.monotonic``).
+    Budgets werden vor jedem Chat-Aufruf geprÃ¼ft (nur gemeldete ``usage``-Werte,
+    nichts geschÃ¤tzt): ``max_total_tokens`` als Summe, ``max_context_tokens`` als
+    gemeldete ``prompt_tokens`` des letzten Aufrufs und ``stalled_after``
+    identische Antworten in Folge. ``deadline_s`` (Wanduhr seit Start) und
+    ``max_calls`` sind optional: ``None`` bedeutet "kein Limit"; der Runner
+    setzt die Deadline bei Bedarf aus dem Estimate. Bei Ãœberschreitung endet der
+    Lauf mit ``stopped_reason``; ein weiterer Aufruf findet nicht statt.
+    ``clock`` dient Tests als injizierbare Uhr (Default: ``time.monotonic``).
     """
     item = item or {}
     task = str(item.get("prompt") or item.get("task") or "").strip()
@@ -250,7 +251,10 @@ def run_agentic(chat: Callable[..., dict], item: dict, max_subtasks: int = 4,
     limit = _as_int(max_subtasks or 4, 4, 1)
     rounds_limit = _as_int(max_rounds or 1, 1, 1)
     budget = _as_int(max_tokens or 4096, 4096, 1)
-    calls_limit = _as_int(max_calls, DEFAULT_MAX_CALLS, 1)
+    if max_calls is None:
+        calls_limit: int | None = None
+    else:
+        calls_limit = _as_int(max_calls, 0, 1)
     tokens_limit = _as_int(max_total_tokens, DEFAULT_MAX_TOTAL_TOKENS, 1)
     context_limit = _as_int(max_context_tokens, DEFAULT_MAX_CONTEXT_TOKENS, 1)
     stall_limit = _as_int(stalled_after, DEFAULT_STALLED_AFTER, 0)
@@ -258,9 +262,11 @@ def run_agentic(chat: Callable[..., dict], item: dict, max_subtasks: int = 4,
         deadline_limit: float | None = None
     else:
         try:
-            deadline_limit = max(0.0, float(deadline_s))
+            value = float(deadline_s)
         except (TypeError, ValueError):
-            deadline_limit = DEFAULT_DEADLINE_S
+            value = 0.0
+        # 0 oder negativ heiÃŸt "keine Deadline"; kein stiller Fallback auf 900.
+        deadline_limit = value if value > 0 else None
     if validate is None and callable(item.get("validate")):
         validate = item.get("validate")  # type: ignore[assignment]
 
@@ -297,7 +303,7 @@ def run_agentic(chat: Callable[..., dict], item: dict, max_subtasks: int = 4,
         if deadline_limit is not None and _elapsed() > deadline_limit:
             _stop("deadline", step)
             return True
-        if calls >= calls_limit:
+        if calls_limit is not None and calls >= calls_limit:
             _stop("max_calls", step)
             return True
         if _tokens_total() > tokens_limit:
@@ -486,7 +492,8 @@ def run_agentic(chat: Callable[..., dict], item: dict, max_subtasks: int = 4,
         "remaining_budget": {
             "deadline_s": (None if deadline_limit is None
                            else round(max(0.0, deadline_limit - elapsed_s), 3)),
-            "calls": max(0, calls_limit - calls),
+            "calls": (None if calls_limit is None
+                      else max(0, calls_limit - calls)),
             "tokens": max(0, tokens_limit - total_tokens),
             "context_tokens": max(0, context_limit - last_prompt_tokens),
         },

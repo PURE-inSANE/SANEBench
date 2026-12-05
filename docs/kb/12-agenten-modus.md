@@ -97,20 +97,32 @@ Plan (JSON, 2–4 Subtasks)
 | Fehler | pro Schritt gesammelt (`errors[]`), nie geworfen; Integration läuft mit den übrigen Beiträgen |
 | Grenzen | kein rekursiver Agent, keine Tool-Aufrufe, keine Datei-/Shell-/Netzaktion, nur Chat-Delegation |
 
-### 6.1 Harte Budgets
+### 6.1 Budgets: Tokenlimit als Hauptschutz
 
-Kleine oder langsame Modelle können sich im Agentic-Lauf „totlaufen“. Deshalb prüft der Kern
-**vor jedem Chat-Aufruf** Obergrenzen; ein weiterer Aufruf findet nach dem Stopp nicht statt.
-Alle Zahlen stammen aus der Uhr (`time.monotonic`) oder aus gemeldeten `usage`-Werten – es wird
-nichts geschätzt.
+Kleine oder langsame Modelle sollen nicht an der Wanduhr scheitern. Hauptschutz ist deshalb
+das **Tokenbudget**; die Deadline ist eine **Notbremse** und wird aus dem Estimate abgeleitet.
+Der Kern prüft vor jedem Chat-Aufruf; alle Zahlen stammen aus der Uhr (`time.monotonic`),
+aus gemeldeten `usage`-Werten oder aus dem `estimate`-Modul - es wird nichts erfunden.
 
-| Feld | Default | Prüfung vor dem Aufruf |
+| Feld | Default | Wirkung |
 |---|---:|---|
-| `deadline_s` | 900 | Wanduhr seit Laufstart > Limit (`null` schaltet sie ab) |
-| `max_calls` | 12 | Anzahl der Chat-Aufrufe ≥ Limit |
-| `max_total_tokens` | 60000 | Summe `usage.total_tokens` (sonst prompt+completion) > Limit |
+| `max_total_tokens` | 60000 | **Hauptschutz**: Summe `usage.total_tokens` (sonst prompt+completion) > Limit |
 | `max_context_tokens` | 48000 | gemeldete `prompt_tokens` des letzten Aufrufs > Limit |
 | `stalled_after` | 2 | derselbe normalisierte Antworttext (Whitespace kollabiert) so oft in Folge |
+| `deadline_s` | auto | Notbremse: Wanduhr seit Laufstart > Limit; `null`/`0` = keine Deadline |
+| `max_calls` | `null` | Anzahl der Chat-Aufrufe; `null` = unbegrenzt, nur Tokens/Kontext/Stall greifen |
+
+Langsame Systeme werden so nicht benachteiligt: Ein Item darf so viele Calls und Runden
+brauchen, wie das Tokenbudget zulässt. Die Deadline verhindert nur, dass ein Lauf ewig
+hängt; der Runner berechnet sie mit `estimate.auto_deadline_s` als
+`max(1800, 3 * erwartete_item_dauer + 300)`. Ohne belastbare Schätzung gilt 1800 s.
+Das Item-Feld `deadline_s` gewinnt: Zahl > 0 = fester Wert, `null`/`0` = keine Deadline,
+`auto` = aus dem Estimate. Die Quelle steht als `deadline_source` (`estimate`, `fallback`
+oder `item`) im Ergebnis.
+
+Compile-/Reparaturrunden im Exec-Loop sind ebenfalls optional (`exec.loop.max_rounds: null`).
+Dieser Loop hat aber keine eigene Budget-Anbindung; ohne Anbindung gilt deshalb die
+Sicherheitsgrenze 50 Runden statt "unbegrenzt" (siehe `runner.run_with_loop`).
 
 Ergebnis je Versuch (zusätzlich zu `calls`, `usage`, `rounds`):
 
@@ -120,7 +132,8 @@ Ergebnis je Versuch (zusätzlich zu `calls`, `usage`, `rounds`):
 | `stopped_at` | Schritt, an dem abgebrochen wurde: `plan`, `worker:<id>`, `integration`, `repair:<n>` |
 | `elapsed_s` | verstrichene Wanduhr bis zum Ende des Agentic-Teils |
 | `tokens_total` | Summe der gemeldeten Usage |
-| `remaining_budget` | abgeleitete Restwerte (`deadline_s`, `calls`, `tokens`, `context_tokens`) |
+| `deadline_s` / `deadline_source` | tatsächlich gesetzte Deadline und ihre Herkunft |
+| `remaining_budget` | abgeleitete Restwerte (`deadline_s`, `calls`, `tokens`, `context_tokens`; `null` wo kein Limit) |
 | `error` | bei Stopp `agentic:<reason> (<step>)`, sonst gesammelte Schrittfehler |
 
 **Statusmodell:** Endet der Lauf **vor** der Integration, gibt es keinen bewertbaren Text. Das

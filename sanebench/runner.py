@@ -11,11 +11,16 @@ from pathlib import Path
 from typing import Callable
 
 from . import agentic as agenticmod
-from . import config, energy, hashes, images, judge as judgemod, store, threed
+from . import config, energy, estimate, hashes, images, judge as judgemod, store, threed
 from . import exec as execmod
 from .checks import run_checks
 from .stats import compare_outputs, pass_flags, weighted_mean, wilson_interval
 from .studio import ChatResult, Studio, StudioError
+
+# Exec-Loop ohne Budget-Anbindung: harte Sicherheitsgrenze, falls ein Item
+# "unbegrenzt" verlangt. Verhindert, dass ein Modell endlos denselben Fehler
+# reproduziert; echte Fortschrittsgrenze ist das Tokenbudget des Items.
+DEFAULT_EXEC_MAX_ROUNDS = 50
 
 FILLER = [
     "Die Werkstatt am Rand der Stadt riecht nach Ã–l und kaltem Metall. "
@@ -177,11 +182,25 @@ def ensure_model(studio: Studio, model: str, info: dict) -> None:
 
 def run_with_loop(studio: Studio, model: str, messages: list[dict], test: dict,
                    first: ChatResult, exec_spec: dict) -> tuple[ChatResult, object, int, list]:
-    """FÃ¼hrt Code aus und gibt Compiler-/Laufzeitfehler bis zu N Runden zurÃ¼ck."""
+    """FÃ¼hrt Code aus und gibt Compiler-/Laufzeitfehler bis zu N Runden zurÃ¼ck.
+
+    ``loop.max_rounds`` ist optional. ``None`` heiÃŸt "so viele Runden wie
+    nÃ¶tig" â€“ gefÃ¤hrlich, weil dieser Loop **keine** Token-/Deadline-Bindung hat
+    und ein Modell sonst endlos denselben Fehler reproduzieren kann. Ohne
+    Budget-Anbindung gilt deshalb eine hohe Sicherheitsgrenze
+    (``DEFAULT_EXEC_MAX_ROUNDS``) statt "unbegrenzt".
+    """
     runtime = str(exec_spec.get("runtime", "none"))
     timeout_s = int(exec_spec.get("timeout_s", 60))
     args = list(exec_spec.get("args") or [])
-    max_rounds = int((exec_spec.get("loop") or {}).get("max_rounds", 1))
+    raw_rounds = (exec_spec.get("loop") or {}).get("max_rounds", 1)
+    if raw_rounds is None:
+        max_rounds = DEFAULT_EXEC_MAX_ROUNDS
+    else:
+        try:
+            max_rounds = max(1, int(raw_rounds))
+        except (TypeError, ValueError):
+            max_rounds = 1
     feed = (exec_spec.get("loop") or {}).get("feed") or ["compile_output", "stderr"]
 
     def evaluate(result: ChatResult):
@@ -373,17 +392,36 @@ def _agentic_int(cfg: dict, key: str, default: int, minimum: int = 1) -> int:
         return default
 
 
-def _agentic_deadline(cfg: dict) -> float | None:
-    """``deadline_s`` aus dem Item; ``null`` schaltet die Wanduhr ab."""
-    if "deadline_s" not in cfg:
-        return agenticmod.DEFAULT_DEADLINE_S
-    value = cfg.get("deadline_s")
-    if value is None:
+def _agentic_optional_int(cfg: dict, key: str) -> int | None:
+    """Optionaler Zaehler: fehlt, ``None`` oder <=0 -> kein Limit (``None``)."""
+    if key not in cfg or cfg.get(key) is None:
         return None
     try:
-        return max(0.0, float(value))
+        value = int(cfg.get(key))
     except (TypeError, ValueError):
-        return agenticmod.DEFAULT_DEADLINE_S
+        return None
+    return value if value > 0 else None
+
+
+def _agentic_deadline(cfg: dict, category: str,
+                      repeats: int = 1) -> tuple[float | None, str]:
+    """Deadline und Quelle fuer ein Agentic-Item.
+
+    Item-Feld ``deadline_s`` gewinnt: Zahl > 0 = fester Wert, ``null``/``0`` =
+    keine Deadline, ``auto`` oder fehlend = aus ``estimate.auto_deadline_s``.
+    """
+    if "deadline_s" in cfg:
+        value = cfg.get("deadline_s")
+        if value is None:
+            return None, "item"
+        if isinstance(value, str) and value.strip().lower() == "auto":
+            return estimate.auto_deadline_s(category, repeats)
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            seconds = 0.0
+        return (seconds if seconds > 0 else None), "item"
+    return estimate.auto_deadline_s(category, repeats)
 
 
 def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
@@ -398,8 +436,8 @@ def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
         max_tokens = max(1, int(cfg.get("max_tokens") or params.get("max_tokens") or 4096))
     except (TypeError, ValueError):
         max_tokens = 4096
-    deadline_s = _agentic_deadline(cfg)
-    max_calls = _agentic_int(cfg, "max_calls", agenticmod.DEFAULT_MAX_CALLS)
+    deadline_s, deadline_source = _agentic_deadline(cfg, category)
+    max_calls = _agentic_optional_int(cfg, "max_calls")
     max_total_tokens = _agentic_int(cfg, "max_total_tokens",
                                     agenticmod.DEFAULT_MAX_TOTAL_TOKENS)
     max_context_tokens = _agentic_int(cfg, "max_context_tokens",
@@ -472,11 +510,14 @@ def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
             "errors": outcome.get("errors") or [],
             "stopped_reason": stopped_reason,
             "stopped_at": outcome.get("stopped_at"),
+            "deadline_s": deadline_s,
+            "deadline_source": deadline_source,
             "elapsed_s": outcome.get("elapsed_s"),
             "tokens_total": outcome.get("tokens_total", sum(usage.values())),
             "remaining_budget": outcome.get("remaining_budget") or {},
             "budgets": {
                 "deadline_s": deadline_s,
+                "deadline_source": deadline_source,
                 "max_calls": max_calls,
                 "max_total_tokens": max_total_tokens,
                 "max_context_tokens": max_context_tokens,

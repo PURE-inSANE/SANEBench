@@ -47,7 +47,23 @@ plus Beispiel-Diff (erste 200 Zeichen).
 Wichtig: Das ist ein **Harness-Befund**, kein Modell-Score. Ursachen sind meist Backend-Batching,
 KV-Cache-Reuse oder unterschiedliche Chat-Templates – nicht „das Modell ist unzuverlässig".
 
-## 3. Backend-Parität
+## 3. Estimate-basierte Agentic-Deadline
+
+Agentic-Items sollen auf langsamen Systemen nicht an einer festen Wanduhr scheitern. Hauptschutz
+ist das Tokenlimit (`max_total_tokens`, Default 60000); die Deadline ist eine Notbremse und wird
+im Runner aus `estimate` abgeleitet:
+
+```
+deadline_s = max(1800, 3 * erwartete_item_dauer + 300)
+```
+
+`estimate.auto_deadline_s` nutzt die gemessenen Token-Mittelwerte der Kategorie und die
+Prefill-/Decode-Raten (Historie, Autotune-Cache, dokumentierte Defaults). Gibt es keine
+Messwerte für die Kategorie, gilt 1800 s. Die Quelle steht als `deadline_source`
+(`estimate` oder `fallback`) im Ergebnis; ein Item-Feld `deadline_s` überschreibt sie
+(`deadline_source: item`, `null`/`0` = keine Deadline).
+
+## 4. Backend-Parität
 
 Dasselbe Modell, dieselben Items, mehrere Backends:
 
