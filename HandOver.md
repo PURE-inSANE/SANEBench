@@ -35,6 +35,8 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 | GUI Stufe 1 (Run + Ergebnisse) | geplant (Paket 5) |
 | Agenten-Modus (`AGENTS.md`, Skill, `agent`) | geplant (Paket 9, siehe `docs/kb/12-agenten-modus.md`) |
 | Soft-Judge (`--judge local/cloud`) | geplant (Paket 10) |
+| Community-Extensions (`ext`-Befehle) | geplant (Paket 11, siehe `docs/kb/13-community-extensions.md`) |
+| Extension-Feedback („useless test") | geplant (Paket 12) |
 | Publish + Leaderboard | geplant (Paket 6, siehe `docs/kb/10-benchmark-plattform.md`) |
 | Bild-Track (Diffusion) | geplant (Paket 7) |
 
@@ -139,6 +141,8 @@ Vollständig in [`docs/plan/roadmap.md`](docs/plan/roadmap.md). Kurzfassung:
 5. **GUI Stufe 1**, dann **Publish/Leaderboard**, **Bild-Track**, **GUI Stufe 2**.
 6. **Agenten-Modus** (Pakete 9/10): `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema,
    `--judge off|local|cloud|both`.
+7. **Community-Extensions** (Pakete 11/12): `ext install/search/rate/submit`, Temp-Jail,
+   „useless"-Feedback mit 2-von-2-Regel (Community-Signal **und** objektive Item-Qualität).
 
 Grundregel dabei: **Zahlen nur aus dem Core** – der Agent darf deuten, nicht bewerten.
 
@@ -170,3 +174,5 @@ Sofortmaßnahmen unabhängig davon:
 | 2026-12-05 | Wissensdatenbank (01–09) und dieses Handover erstellt |
 | 2026-12-05 | Volllauf 38/38 dokumentiert, Sättigung als Befund |
 | 2026-12-05 | Plattform-Plan beschlossen: Trust/Reproduktion, Executor, Autotune, GUI, Leaderboard (`docs/plan/roadmap.md`, KB 10–11) |
+| 2026-12-05 | Benutzerhandbuch (Markdown + PDF) und `tools/build_docs.py` |
+| 2026-12-05 | Agenten-Modus + Soft-Judge (KB 12, Pakete 9/10) und Community-Extensions + „useless"-Feedback (KB 13, Pakete 11/12) |

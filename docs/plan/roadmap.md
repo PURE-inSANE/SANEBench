@@ -45,6 +45,8 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 | Agenten-Modus | **Teil des Produkts**: `AGENTS.md`, Skill, `ai-testsuite agent`, `--json`, Review-Schema, `--guard` |
 | Richter | `--judge off\|local\|cloud\|both`, `--judge-samples 3`; Ergebnis nur als `soft_score`, nie im Hauptscore |
 | Governance-Regel | **Zahlen kommen ausschließlich aus dem Core**; der Agent deutet, er bewertet nicht |
+| Erweiterbarkeit | Community-**Extensions** (Items + Manifest) in drei Ebenen: `core`, `curated`, `community` |
+| Feedback | Nutzer bewerten Extensions: nützlich / nutzlos / defekt / unfair – **nur Sichtbarkeit**, nie Scores |
 
 ---
 
@@ -66,6 +68,13 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 **Visuelle Rekonstruktion** (Modell bekommt Goldbild als Ziel)
 `recon_score` (0 = leere Canvas, 1 = Referenzlösung), `first_pass_score`, `iterated_score`,
 `improvement_per_round`, `rounds_to_threshold`, `code_cost`
+
+**Item-Qualität** (objektiv, aus dem Korpus)
+`difficulty` (Pass-Rate über Modelle), `discrimination` (Streuung zwischen Modellen),
+`redundancy` (Korrelation mit bestehenden Items), `reference_pass` (Musterlösung besteht)
+
+**Nützlichkeit** (Community, nur Sichtbarkeit)
+`useful_ratio`, `useless_ratio`, `broken_reports`, `unfair_reports`, `votes_by_tier`
 
 **Soft-Bewertung** (optional, nur mit `--judge`)
 `soft_score` je Kategorie (Richter-Rubric, 3 Samples, Median), `soft_agreement` (Streuung der Samples),
@@ -331,7 +340,101 @@ ai-testsuite run --judge both --judge-samples 3
 | Anwender | GUI (`ai-testsuite ui`) |
 | „mach das für mich" | Cloud-Agent liest `AGENTS.md` und fährt die Suite |
 
-## 10. Umsetzungsreihenfolge
+## 10. Community-Extensions und Feedback
+
+Nutzer können eigene Tests einreichen, andere laden sie mit Warnhinweis, bewerten sie – und die
+Community entscheidet mit, was empfohlen wird. **Die Core-Suite bleibt davon unberührt.**
+
+### 10.1 Drei Ebenen, strikt getrennt
+
+| Ebene | Pflege | Zählt in Core-Score | Anzeige |
+|---|---|---|---|
+| `core` | Maintainer | ja | Leaderboard „offiziell" |
+| `curated` | Auditor geprüft | nein | eigene Spalte, empfohlen |
+| `community` | Nutzer | nein | Warnhinweis „untrusted" |
+
+Report zeigt drei Blöcke (Core / Curated / Community), Upload speichert die verwendeten Extensions
+mit Version + Item-Hashes.
+
+### 10.2 Lebenszyklus
+
+```
+eingereicht → lauffähig (≥3 Nutzer, ≥2 Modelle) → empfohlen (★ ≥ 4,0 & breit getestet)
+→ curated (Auditor) → optional core (nur mit Kalibrierung über Modelle)
+```
+
+Rückstufung bei „defekt"-Quote > 20 % oder wenn nur ein Modell besteht (Verdacht auf Maßschneidern).
+
+### 10.3 Struktur
+
+```
+extensions/<autor>/<name>/
+  manifest.yaml     # id, version, suite_range, requires, licenses, safety
+  items/*.yaml
+  fixtures/         # optional
+  README.md  LICENSE
+```
+
+```yaml
+id: com.example.somechannel/purebasic-io
+version: 1.2.0
+suite_range: ">=1.4,<2.0"
+requires: [pbcompiler]
+safety: {exec: true, network: false, writes: ["tmp"]}
+license: MIT
+author: {name: "Some Channel", url: "https://…"}
+```
+
+### 10.4 Sicherheit
+
+| Risiko | Maßnahme |
+|---|---|
+| Schadcode (Exec) | Temp-Jail, Timeout, kein Netz, nur Interpreter aus `tools.yaml` |
+| Prompt-Injection | Prompts sind Daten, werden nur zitiert |
+| Zip-Bomb / Größe | Limit 10 MB, Anzahl-Limit |
+| Fremde Binaries | nicht erlaubt |
+| Unbekannter Autor | `--allow-untrusted` + Warnung im Report |
+| Lizenz | Manifestpflicht, Prüfung bei Kuratierung |
+
+Prompts-only-Extensions (keine Exec-Checks) laufen ohne Sonderfreigabe.
+
+### 10.5 Befehle
+
+```bash
+ai-testsuite ext search purebasic
+ai-testsuite ext install <id> --allow-untrusted
+ai-testsuite run --extensions curated|all|none
+ai-testsuite ext rate <id> --useful|--useless|--broken|--unfair
+ai-testsuite ext submit <pfad>        # PR gegen die Registry
+```
+
+### 10.6 Feedback: „useless test" als Sensor, nicht als Richter
+
+| Feedback | Bedeutung | Auswirkung |
+|---|---|---|
+| nützlich | deckt echte Schwäche auf | Ranking ↑ |
+| nutzlos | prüft nichts / redundant | Ranking ↓ |
+| defekt | Musterlösung besteht nicht | `under_review` ab Quote > 20 % |
+| unfair | mehrdeutig / verstecktes Wissen | Audit-Vorschlag |
+
+Regeln:
+- Stimme nur nach **eigenem Lauf**, gebunden an `run_id` + Extension-Version.
+- Gewicht nach Trust-Tier (community 0,3 / trusted 1,0), Mindestalter, Burst-Erkennung.
+- Anzeige als Verhältnis: `★ 4,1 · 12 nützlich · 3 nutzlos · 1 defekt`.
+- **Kein Einfluss auf Scores** – nur Sichtbarkeit/Kuratierung.
+
+### 10.7 Entscheidungsregel „2 von 2"
+
+```
+Community: useless_ratio ≥ 0,5  (≥5 Stimmen, ≥3 Nutzer)
+Objektiv:  difficulty > 0,95  ODER discrimination < 0,05  ODER redundancy > 0,9
+→ Status low_value: aus „empfohlen" und Standardfilter entfernt, Daten bleiben sichtbar
+```
+
+Nur Community-Signal → schlechteres Ranking. Nur objektives Signal → `saturated`-Hinweis.
+Beides → `low_value`, nach 90 Tagen `deprecated` (ausführbar, nicht mehr im Bundle).
+
+## 11. Umsetzungsreihenfolge
 
 | # | Paket | Inhalt | Tage |
 |---|---|---|---|
@@ -345,12 +448,14 @@ ai-testsuite run --judge both --judge-samples 3
 | 8 | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
 | 9 | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**) | 2–3 |
 | 10 | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |
+| 11 | Community-Extensions | Format/Loader, `ext`-Befehle, Temp-Jail, Warnhinweise (**nach 6**) | 2 |
+| 12 | Extension-Feedback | nützlich/nutzlos/defekt/unfair, 2-von-2-Regel, Ranking (**nach 11**) | 1 |
 
-Gesamt ≈ 22–26 Tage; nach Paket 3 deutlich belastbarer als heute.
+Gesamt ≈ 25–29 Tage; nach Paket 3 deutlich belastbarer als heute.
 
 ---
 
-## 11. Nachzutragen in KB und HandOver
+## 12. Nachzutragen in KB und HandOver
 
 **`docs/kb/`**
 - `10-benchmark-plattform.md` (neu): Trust-Modell, Plausibilität, Reproduktion, Meldungen, Rollen.
@@ -358,7 +463,8 @@ Gesamt ≈ 22–26 Tage; nach Paket 3 deutlich belastbarer als heute.
 - `03-modelle-und-performance.md`: Autotune-Verfahren, Kontext-Kurve, Disk-Offload als legitimer Modus.
 - `05-checks-referenz.md`: Executor-Checks (`exit0`, `stdout`, `image_spec`, `image_ssim`, `vlm_rubric`).
 - `07-entscheidungen.md`: ADRs für Trust-Modell, kein Holdout, Item-Familien, Allowlist, kein Auto-Delete.
-- `09-offene-punkte.md`: Pakete 1–8 als Roadmap, Sättigung als Auslöser.
+- `09-offene-punkte.md`: Pakete 1–12 als Roadmap, Sättigung als Auslöser.
+- `13-community-extensions.md` (neu): Extensions, Feedback, 2-von-2-Regel, Sicherheit.
 
 **`HandOver.md`**
 - Abschnitt „Zielbild" (Plattform statt Skript), Rollen/Governance, Einreichungs- und Audit-Flow.
@@ -369,7 +475,7 @@ Gesamt ≈ 22–26 Tage; nach Paket 3 deutlich belastbarer als heute.
 
 ---
 
-## 12. Offene Kleinigkeiten
+## 13. Offene Kleinigkeiten
 
 1. Meldschwellen 3/5 bestätigt – später anpassbar.
 2. Admin-Rollen: 0 jetzt, 1–2 ab ersten Fremdeinreichungen.
