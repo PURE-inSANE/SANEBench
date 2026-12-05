@@ -59,6 +59,10 @@ def probe(url: str, timeout: float = 5) -> dict:
         return {"ok": False, "status": None, "models": [], "error": str(exc)}
 
     status = response.status_code
+    if status in (401, 403):
+        # Server läuft, verlangt aber Authentifizierung – erreichbar, Modelle unbekannt.
+        return {"ok": True, "status": status, "models": [],
+                "error": f"HTTP {status} (Authentifizierung nötig)"}
     if status >= 400:
         return {"ok": False, "status": status, "models": [],
                 "error": f"HTTP {status}"}
