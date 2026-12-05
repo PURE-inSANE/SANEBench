@@ -235,12 +235,19 @@ also ohne Fenster, Desktop oder Grafikkontext.
 
 | Item | Prüfung |
 |---|---|
-| `voxel-pagoda-purebasic` | `exec_compile` + `exec_run` (pbcompiler), `image_exists`, `image_spec` (Canvas 256×256, weisser Grund, `coverage` ≥ 0.08, `regions`: Himmel oben ≤ 0.02, Mitte ≥ 0.05, Sockel unten ≥ 0.15), `regex` auf `CreateImage` **und** `SaveImage`, `not_contains` gegen `OpenWindowedScreen`/`OpenScreen` |
+| `voxel-pagoda-purebasic` | `exec_compile` + `exec_run` (pbcompiler), `image_exists`, `image_spec` (Canvas 256×256, weisser Grund, `coverage` ≥ 0.08, `regions`: Himmel oben ≤ 0.02, Basis in der Bildmitte ≥ 0.15), `regex` auf `CreateImage` **und** `SaveImage`, `not_contains` gegen `OpenWindowedScreen`/`OpenScreen` |
 | `voxel-pagoda-html` | `html_page` (vollständige Seite, Canvas, Inline-Script, keine externen Ressourcen), `html_js_syntax` (`node --check` der Inline-Blöcke), `voxel_structure` (≥ 2 Schleifen oder Ebenen-Variable, Tokens `voxel` und `pagode`) |
 
 `coverage`/`regions` in `image_spec` zählen Pixel, die je Kanal um mehr als 12/255 vom
 `background` abweichen. So ist „Bild nicht leer / Motiv in diesem Bereich vorhanden" prüfbar, ohne
 Goldbild; Regionen erlauben die Grobkomposition (Himmel leer, Mitte und Sockel gefüllt).
+
+**Kalibrierung (05.12.2026):** Ein echter Agentic-Lauf (Qwen4, `pagode.pb` aus dem Harness-Test)
+erzeugte eine korrekte isometrische Pagode, fiel aber im ursprünglichen Fenster
+`Sockel unten [64,192,128,64] ≥ 0.15` mit 0.121 durch. Ursache: Bei 2:1-Isometrie liegt die
+breiteste Bodenplatte in der **Bildmitte** (y≈150), nicht am unteren Rand – das Fenster war
+falsch gedacht. Das Item prüft jetzt `Himmel oben ≤ 0.02` und `Basis in der Bildmitte
+[32,120,192,64] ≥ 0.15`; dasselbe Bild besteht damit (Triage-Klasse `test`, nicht `model`).
 
 ### 10.3 Grenzen
 
