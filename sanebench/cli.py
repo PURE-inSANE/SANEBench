@@ -413,6 +413,97 @@ def cmd_ext_validate(args) -> int:
     return code
 
 
+def _resolve_run_id(spec: str) -> str:
+    """'latest' über den Zeiger auflösen, sonst unverändert zurückgeben."""
+    if spec != "latest":
+        return spec
+    pointer = config.RESULTS_DIR / "latest.txt"
+    if pointer.exists():
+        return pointer.read_text(encoding="utf-8").strip()
+    return spec
+
+
+def cmd_ext_rate(args) -> int:
+    """Nutzerstimme zu einem Extension-Item speichern (an einen Run gebunden)."""
+    from . import store
+
+    run_id = _resolve_run_id(args.run)
+    if not store.run_exists(run_id):
+        print(f"Fehlermeldung: Run '{run_id}' existiert nicht – erst "
+              f"`sanebench run` ausführen.")
+        return 2
+    try:
+        store.add_feedback(run_id, args.ext, args.item, args.user, args.vote)
+    except ValueError as exc:
+        print(f"Fehlermeldung: {exc}")
+        return 2
+    print(f"Stimme gespeichert: {args.ext} / {args.item} = {args.vote} "
+          f"(Run {run_id}, Nutzer {args.user})")
+    return 0
+
+
+def _status_item_ids(ext_id: str, item_id: str | None) -> list[str]:
+    if item_id:
+        return [item_id]
+    from . import extensions as extmod
+
+    try:
+        exts, _ = extmod.resolve(ext_id)
+        ids = [t["id"] for e in exts for t in e["tests"]]
+        if ids:
+            return ids
+    except extmod.ExtensionError:
+        pass
+    # Fallback: bereits gelaufene Items dieser Extension aus dem Index.
+    from . import store
+
+    prefix = ext_id.replace("/", ".", 1) + ".%"
+    con = store.connect()
+    try:
+        rows = con.execute(
+            "SELECT DISTINCT item_id FROM attempts WHERE item_id LIKE ? ORDER BY item_id",
+            (prefix,),
+        ).fetchall()
+    finally:
+        con.close()
+    return [r[0] for r in rows]
+
+
+def cmd_ext_status(args) -> int:
+    """Stimmen und objektive Kennzahlen einer Extension als Tabelle zeigen."""
+    from . import feedback
+
+    item_ids = _status_item_ids(args.ext, args.item)
+    result = feedback.evaluate(args.ext, item_ids)
+
+    def pct(value):
+        return "–" if value is None else f"{value * 100:.0f} %"
+
+    rows = [
+        ("Stimmen", f"{result['votes_total']} "
+         f"(nützlich {result['useful']}, nutzlos {result['useless']}, "
+         f"defekt {result['broken']}, unfair {result['unfair']})"),
+        ("Nutzer", str(result["users_total"])),
+        ("useless_ratio", pct(result["useless_ratio"])),
+        ("broken_ratio", pct(result["broken_ratio"])),
+        ("difficulty", "–" if result["difficulty"] is None
+         else f"{result['difficulty']:.3f}"),
+        ("discrimination", "–" if result["discrimination"] is None
+         else f"{result['discrimination']:.3f}"),
+        ("Items", f"{len(item_ids)} (Versuche {result['attempts']})"),
+        ("Status", result["status"]),
+    ]
+    label_w = max(len(label) for label, _ in rows)
+    print(f"Extension: {args.ext}")
+    for label, value in rows:
+        print(f"{label:<{label_w}}  {value}")
+    if result["reasons"]:
+        print(f"Begründung: {'; '.join(result['reasons'])}")
+    else:
+        print("Begründung: keine Auffälligkeit (weder Community noch objektiv).")
+    return 0
+
+
 def cmd_report(args) -> int:
     if args.compare:
         print(report.compare(args.compare))
@@ -546,6 +637,20 @@ def main(argv=None) -> int:
     sel = extsub.add_parser("validate", help="Manifest und Items prüfen")
     sel.add_argument("path", help="Extension-Verzeichnis oder Wurzelverzeichnis")
     sel.set_defaults(func=cmd_ext_validate)
+
+    sel = extsub.add_parser("rate", help="Extension-Item bewerten")
+    sel.add_argument("ext", help="Extension-ID, z. B. autor/name")
+    sel.add_argument("item", help="Item-ID, z. B. autor.name.item")
+    sel.add_argument("--vote", required=True,
+                     choices=["useful", "useless", "broken", "unfair"])
+    sel.add_argument("--user", default="default", help="Nutzername (Default: default)")
+    sel.add_argument("--run", default="latest", help="Run-ID oder 'latest'")
+    sel.set_defaults(func=cmd_ext_rate)
+
+    sel = extsub.add_parser("status", help="Stimmen und Kennzahlen einer Extension")
+    sel.add_argument("ext", help="Extension-ID, z. B. autor/name")
+    sel.add_argument("item", nargs="?", help="optional: einzelne Item-ID")
+    sel.set_defaults(func=cmd_ext_status)
 
     args = p.parse_args(argv)
     i18n.set_language(args.lang)

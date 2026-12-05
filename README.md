@@ -45,10 +45,12 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m sanebench agent
 .\.venv\Scripts\python.exe -m sanebench agent --json
 
-# Community-Extensions: anzeigen, prüfen, ausführen
+# Community-Extensions: anzeigen, prüfen, ausführen, bewerten
 .\.venv\Scripts\python.exe -m sanebench ext list
 .\.venv\Scripts\python.exe -m sanebench ext validate extensions/example/purebasic-hello
 .\.venv\Scripts\python.exe -m sanebench run --extensions example/purebasic-hello --allow-untrusted
+.\.venv\Scripts\python.exe -m sanebench ext rate example/purebasic-hello example.purebasic-hello.hello --vote useful
+.\.venv\Scripts\python.exe -m sanebench ext status example/purebasic-hello
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
@@ -95,7 +97,8 @@ ansprechen; Studio bleibt der Default:
 ```
 
 Geplant: `sweep`, `image`. Community-Extensions (`ext`) sind als Kern umgesetzt
-(Format, Loader, `ext list/validate`, `run --extensions`); Registry/Feedback folgen.
+(Format, Loader, `ext list/validate/rate/status`, `run --extensions`, 2-von-2-Regel);
+die Registry folgt.
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 
 Übergabe und Projektstatus: **[HandOver.md](HandOver.md)**

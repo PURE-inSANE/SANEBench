@@ -44,9 +44,16 @@ CREATE TABLE IF NOT EXISTS items (
     suite_hash TEXT, category TEXT, item_id TEXT, version INTEGER, file_hash TEXT,
     PRIMARY KEY (suite_hash, category, item_id)
 );
+CREATE TABLE IF NOT EXISTS feedback (
+    run_id TEXT, ext_id TEXT, item_id TEXT, user TEXT, vote TEXT, created_at TEXT,
+    PRIMARY KEY (run_id, ext_id, item_id, user)
+);
 CREATE INDEX IF NOT EXISTS idx_runs_model ON runs(model);
 CREATE INDEX IF NOT EXISTS idx_attempts_run ON attempts(run_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_ext ON feedback(ext_id);
 """
+
+VALID_VOTES = ("useful", "useless", "broken", "unfair")
 
 
 def db_path() -> Path:
@@ -139,6 +146,52 @@ def record_items(suite_hash: str, items: list[dict]) -> None:
         con.commit()
     finally:
         con.close()
+
+
+def run_exists(run_id: str) -> bool:
+    """True, wenn der Lauf im Index steht (Voraussetzung für Feedback)."""
+    if not db_path().exists():
+        return False
+    con = connect()
+    try:
+        row = con.execute("SELECT 1 FROM runs WHERE id = ?", (run_id,)).fetchone()
+    finally:
+        con.close()
+    return row is not None
+
+
+def add_feedback(run_id: str, ext_id: str, item_id: str, user: str, vote: str,
+                 created_at: str | None = None) -> None:
+    """Speichert eine Stimme; gleicher Schlüssel (run, ext, item, user) ersetzt."""
+    if vote not in VALID_VOTES:
+        raise ValueError(f"Ungültiger Vote '{vote}'. Erwartet: {', '.join(VALID_VOTES)}")
+    con = connect()
+    try:
+        con.execute(
+            "INSERT OR REPLACE INTO feedback VALUES (?,?,?,?,?,?)",
+            (run_id, ext_id, item_id, user, vote,
+             created_at or time.strftime("%Y-%m-%dT%H:%M:%S")),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
+def feedback_rows(ext_id: str) -> list[dict]:
+    """Alle Stimmen einer Extension (über alle Runs und Nutzer)."""
+    con = connect()
+    try:
+        rows = con.execute(
+            "SELECT run_id, ext_id, item_id, user, vote, created_at FROM feedback "
+            "WHERE ext_id = ? ORDER BY created_at, user", (ext_id,)
+        ).fetchall()
+    finally:
+        con.close()
+    return [
+        {"run_id": r[0], "ext_id": r[1], "item_id": r[2], "user": r[3],
+         "vote": r[4], "created_at": r[5]}
+        for r in rows
+    ]
 
 
 def recent_runs(limit: int = 20) -> list[dict]:

@@ -505,7 +505,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 9 OK | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**) | 2–3 |
 | 10 | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |
 | 11 teilweise | Community-Extensions | Format/Loader, `ext`-Befehle, Temp-Jail, Warnhinweise (**nach 6**) | 2 |
-| 12 | Extension-Feedback | nützlich/nutzlos/defekt/unfair, 2-von-2-Regel, Ranking (**nach 11**) | 1 |
+| 12 OK | Extension-Feedback | nützlich/nutzlos/defekt/unfair, 2-von-2-Regel, Ranking (**nach 11**) | 1 |
 | 13 OK | Energie & Kosten | GPU-Leistung, Systemverbrauch, Wh/1k, €/1M, Cloud-Delta | 1 |
 | 14 OK | Determinismus-Canary | Doppelläufe, `nondeterministic`-Flag, Stufen-Steuerung | 0,5 |
 | 15 teilweise | Backend-Parität | Backend-Adapter, `--parity`, Differenztabelle; Harness-Vergleich (soft) | 2 |

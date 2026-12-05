@@ -1,7 +1,7 @@
 # 13 – Community-Extensions und Feedback
 
 Stand: 2026-12-05 · Status: **Kern umgesetzt (Paket 11): Format, Loader, `ext`-Befehle;
-Registry/Feedback offen**
+Feedback umgesetzt (Paket 12): Stimmen, `ext rate/status`, 2-von-2-Regel; Registry offen**
 
 Nutzer reichen eigene Tests ein, andere laden und bewerten sie. Daraus können populäre
 Community-Tests entstehen – **ohne** die Vergleichbarkeit der Core-Suite zu zerstören.
@@ -73,11 +73,18 @@ Prompts-only-Extensions (ohne `exec`) laufen ohne Sonderfreigabe, weil sie nur T
 sanebench ext search purebasic
 sanebench ext install <id> --allow-untrusted
 sanebench run --extensions curated|all|none
-sanebench ext rate <id> --useful|--useless|--broken|--unfair
+sanebench ext rate <ext-id> <item-id> --vote useful|useless|broken|unfair
+sanebench ext status <ext-id> [item-id]
 sanebench ext submit <pfad>          # PR gegen die Registry
 ```
 
 ## 6. Feedback: „useless test" als Sensor, nicht als Richter
+
+**Status: umgesetzt (Paket 12).** Persistenz in `sanebench/store.py` (Tabelle
+`feedback`, `add_feedback`, `feedback_rows`), Auswertung in `sanebench/feedback.py`
+(`vote_summary`, `objective_stats`, `evaluate`). Die Stimme ist an `run_id` +
+Extension-Item gebunden; derselbe Nutzer zählt je Run und Item genau einmal
+(`INSERT OR REPLACE`). Feedback verändert **keinen** Score.
 
 | Feedback | Bedeutung | Auswirkung |
 |---|---|---|
@@ -102,7 +109,7 @@ weil er schwer ist. Deshalb zwei unabhängige Signale:
 Community:  useless_ratio ≥ 0,5   (≥5 Stimmen, ≥3 verschiedene Nutzer)
 Objektiv:   difficulty   > 0,95    (alle Modelle bestehen)
             ODER discrimination < 0,05   (trennt keine Modelle)
-            ODER redundancy    > 0,9     (Duplikat eines bestehenden Items)
+            ODER broken_ratio   > 0,2    (Musterlösung besteht nicht)
 → Status low_value: aus „empfohlen" und Standardfilter entfernt, Daten bleiben sichtbar
 ```
 
@@ -157,5 +164,4 @@ sanebench run --extensions example/purebasic-hello --allow-untrusted
 ```
 
 Beispiel: `extensions/example/purebasic-hello/` (Hallo-Konsole, `exec_compile` +
-`exec_stdout`). Offen: Registry/Index, Install/Submit, Feedback und 2-von-2-Regel
-(Abschnitte 2, 5–7).
+`exec_stdout`). Offen: Registry/Index, Install/Submit (Abschnitte 2, 5).
