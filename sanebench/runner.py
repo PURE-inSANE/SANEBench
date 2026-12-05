@@ -488,6 +488,8 @@ def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
         completion = int(usage.get("completion_tokens") or 0)
     except (TypeError, ValueError):
         completion = 0
+    elapsed = float(outcome.get("elapsed_s") or (time.time() - started) or 0.0)
+    tok_s = round(completion / elapsed, 2) if elapsed > 0 and completion else None
     return {
         "attempt": attempt,
         "response": result.to_dict(),
@@ -497,6 +499,10 @@ def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
         "score": score,
         "error": error,
         "duration_s": round(time.time() - started, 2),
+        "latency_s": round(elapsed, 2),
+        "ttft_s": None,
+        "tok_per_s": tok_s,
+        "finish_reason": "stop" if final_text.strip() else (stopped_reason or "stop"),
         "skipped": bool(skip_reason),
         "skip_reason": skip_reason,
         "agentic": {
