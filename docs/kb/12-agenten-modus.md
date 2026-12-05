@@ -195,7 +195,10 @@ Beispielordner: `agentic_runs/20261205-114500_voxel-pagoda_qwen4-35b-a3b/`.
   "model": "unsloth/Qwen4-35B-A3B-GGUF",
   "model_slug": "qwen4-35b-a3b",
   "permissions": [
-    {"action": "*", "resource": "agentic_runs/<name>/**", "effect": "allow"}
+    {"action": "*", "resource": "*", "effect": "deny"},
+    {"action": "read", "resource": "agentic_runs/<name>/**", "effect": "allow"},
+    {"action": "edit", "resource": "agentic_runs/<name>/**", "effect": "allow"},
+    {"action": "glob", "resource": "agentic_runs/<name>/**", "effect": "allow"}
   ],
   "run_dir": "agentic_runs/<name>",
   "schema_version": 1,

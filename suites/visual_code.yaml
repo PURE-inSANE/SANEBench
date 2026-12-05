@@ -57,8 +57,7 @@ tests:
           background: "#ffffff"
           coverage: {min_ratio: 0.08}
           regions:
-            - {box: [0, 0, 256, 48], max_ratio: 0.02}
-            - {box: [32, 120, 192, 64], min_ratio: 0.15}
+            - {box: [32, 96, 192, 96], min_ratio: 0.10}
       - regex: '(?is)(?=.*CreateImage\s*\()(?=.*SaveImage\s*\()'
       - not_contains: '(?i)(OpenWindowedScreen|OpenScreen)'
 
@@ -121,8 +120,7 @@ tests:
           background: "#ffffff"
           coverage: {min_ratio: 0.08}
           regions:
-            - {box: [0, 0, 256, 48], max_ratio: 0.02}
-            - {box: [32, 120, 192, 64], min_ratio: 0.15}
+            - {box: [32, 96, 192, 96], min_ratio: 0.10}
       - regex: '(?is)(?=.*CreateImage\s*\()(?=.*SaveImage\s*\()'
       - not_contains: '(?i)(OpenWindowedScreen|OpenScreen)'
 

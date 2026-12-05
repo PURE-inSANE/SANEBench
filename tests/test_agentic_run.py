@@ -142,9 +142,13 @@ class TestRunJson(TempRootMixin, unittest.TestCase):
     def test_permission_matches_run_folder(self):
         run = self._run()
         data = json.loads(Path(run["run_json"]).read_text(encoding="utf-8"))
-        expected = {"action": "*", "resource": f"agentic_runs/{run['name']}/**",
-                    "effect": "allow"}
-        self.assertEqual(data["permissions"], [expected])
+        folder = f"agentic_runs/{run['name']}/**"
+        self.assertEqual(data["permissions"][0],
+                         {"action": "*", "resource": "*", "effect": "deny"})
+        for action in ("read", "edit", "glob"):
+            self.assertIn({"action": action, "resource": folder, "effect": "allow"},
+                          data["permissions"])
+        self.assertEqual(len(data["permissions"]), 4)
         self.assertEqual(data["run_dir"], f"agentic_runs/{run['name']}")
 
     def test_invalid_mode_raises(self):

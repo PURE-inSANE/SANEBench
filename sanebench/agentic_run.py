@@ -155,7 +155,10 @@ def create_run(test_id: str, model: str, mode: str = "delegated",
         "started_utc": _iso_utc(local),
         "status": "created",
         "permissions": [
-            {"action": "*", "resource": f"{rel}/**", "effect": "allow"},
+            {"action": "*", "resource": "*", "effect": "deny"},
+            {"action": "read", "resource": f"{rel}/**", "effect": "allow"},
+            {"action": "edit", "resource": f"{rel}/**", "effect": "allow"},
+            {"action": "glob", "resource": f"{rel}/**", "effect": "allow"},
         ],
         "artifacts": [],
     }
