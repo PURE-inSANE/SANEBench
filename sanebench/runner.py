@@ -157,7 +157,7 @@ def run_with_loop(studio: Studio, model: str, messages: list[dict], test: dict,
     log = [{"round": 1, "compiled": ex.compiled, "exit_code": ex.exit_code,
             "text_len": len(result.text or "")}]
     history = list(messages)
-    while rounds < max(1, max_rounds) and not ok(ex):
+    while rounds < max(1, max_rounds) and not ok(ex) and not result.aborted:
         parts = []
         for key in feed:
             value = getattr(ex, key, None)
@@ -232,6 +232,9 @@ def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: 
         ctx = {"exec": ex}
 
     checks = run_checks(test.get("checks"), result, test, ctx) if not error else []
+    if not error and result.aborted:
+        checks.append({"check": "no_loop", "passed": False, "skipped": False,
+                       "detail": f"abgebrochen: {result.aborted} (Endlosschleife oder Zeitlimit)"})
     scored = [c for c in checks if not c["skipped"]]
     passed = [c for c in scored if c["passed"]]
     score = (len(passed) / len(scored)) if scored else None

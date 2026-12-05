@@ -79,5 +79,19 @@ class TestStore(unittest.TestCase):
             self.assertTrue((run_dir / "summary.json").exists())
 
 
+class TestLoopGuard(unittest.TestCase):
+    def test_detects_repetition(self):
+        from sanebench.studio import _looks_repetitive
+        self.assertTrue(_looks_repetitive("abc" * 400))
+
+    def test_normal_text_not_flagged(self):
+        from sanebench.studio import _looks_repetitive
+        self.assertFalse(_looks_repetitive("Ein normaler Satz ohne Wiederholung. " * 5))
+
+    def test_short_text_not_flagged(self):
+        from sanebench.studio import _looks_repetitive
+        self.assertFalse(_looks_repetitive("kurz"))
+
+
 if __name__ == "__main__":
     unittest.main()

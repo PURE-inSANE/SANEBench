@@ -37,6 +37,7 @@ class ChatResult:
     ttft_s: float | None = None
     model: str = ""
     raw: dict | None = None
+    aborted: str | None = None
 
     @property
     def completion_tokens(self) -> int:
@@ -65,7 +66,16 @@ class ChatResult:
             "ttft_s": None if self.ttft_s is None else round(self.ttft_s, 3),
             "tok_per_s": round(self.tok_per_s, 2),
             "model": self.model,
+            "aborted": self.aborted,
         }
+
+
+def _looks_repetitive(text: str, block: int = 80, repeats: int = 3) -> bool:
+    """Erkennt Endlosschleifen: derselbe Block wiederholt sich mehrfach."""
+    if len(text) < block * repeats * 2:
+        return False
+    tail = text[-block * repeats * 2:]
+    return tail.count(tail[-block:]) >= repeats
 
 
 class Studio:
@@ -213,7 +223,9 @@ class Studio:
         payload["stream"] = True
         payload.setdefault("stream_options", {"include_usage": True})
         t0 = time.perf_counter()
+        max_seconds = float(body.pop("_max_seconds", 0) or 300)
         ttft = None
+        aborted: str | None = None
         text_parts: list[str] = []
         reason_parts: list[str] = []
         tool_calls: dict[int, dict] = {}
@@ -235,6 +247,9 @@ class Studio:
                     continue
                 if data.get("usage"):
                     usage = data["usage"]
+                if max_seconds and (time.perf_counter() - t0) > max_seconds:
+                    aborted = "timeout"
+                    break
                 for choice in data.get("choices") or []:
                     delta = choice.get("delta") or {}
                     piece = delta.get("content")
@@ -259,6 +274,13 @@ class Studio:
                             slot["id"] = tc["id"]
                     if choice.get("finish_reason"):
                         finish = choice["finish_reason"]
+                    if len(text_parts) % 20 == 0:
+                        so_far = "".join(text_parts) + "".join(reason_parts)
+                        if _looks_repetitive(so_far):
+                            aborted = "repetition"
+                            break
+                if aborted:
+                    break
         dt = time.perf_counter() - t0
         calls = []
         for idx in sorted(tool_calls):
@@ -278,6 +300,7 @@ class Studio:
             latency_s=dt,
             ttft_s=ttft,
             model=body.get("model", ""),
+            aborted=aborted,
         )
 
     @staticmethod
