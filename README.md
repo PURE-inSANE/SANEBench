@@ -35,6 +35,23 @@ python -m venv .venv
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
 
+## Dokumentation
+
+| Datei | Inhalt |
+|---|---|
+| **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** | Benutzerhandbuch (Schritt für Schritt: Installation → GUI → Tests → Ergebnisse → Upload) |
+| [docs/USER_GUIDE.pdf](docs/USER_GUIDE.pdf) | dasselbe als PDF (10 Seiten, druckfertig) |
+| [docs/kb/](docs/kb/README.md) | Wissensdatenbank (API, Performance, Entscheidungen, Runbook) |
+| [docs/plan/roadmap.md](docs/plan/roadmap.md) | Ausbauplan |
+| [HandOver.md](HandOver.md) | Projektstatus und Übergabe |
+
+PDF neu bauen (braucht Edge/Chrome):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe tools\build_docs.py docs\USER_GUIDE.md docs\USER_GUIDE.pdf
+```
+
 ## Aufbau
 
 ```
