@@ -171,6 +171,17 @@ gilt auch für `sanebench run`.
 | `tools.auto_install` | `false` | Werkzeuge ohne Rückfrage installieren |
 | `run.max_minutes` | `0` | harte Obergrenze pro Lauf (0 = aus) |
 
+### Sprache / Language
+
+Die UI-Texte der CLI folgen `--lang de|en` (global vor dem Subcommand), sonst `SANEBENCH_LANG`,
+dann `config.yaml` (Feld `lang`), sonst Englisch. Testinhalte (Prompts, Suiten) bleiben davon
+unberührt.
+
+```powershell
+sanebench --lang de models
+$env:SANEBENCH_LANG = "en"
+```
+
 ---
 
 ## 7. Welche Tests es gibt

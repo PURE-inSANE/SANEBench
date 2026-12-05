@@ -509,7 +509,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 13 OK | Energie & Kosten | GPU-Leistung, Systemverbrauch, Wh/1k, €/1M, Cloud-Delta | 1 |
 | 14 OK | Determinismus-Canary | Doppelläufe, `nondeterministic`-Flag, Stufen-Steuerung | 0,5 |
 | 15 | Backend-Parität | Backend-Adapter, `--parity`, Differenztabelle; Harness-Vergleich (soft) | 2 |
-| 16 | Lokalisierung | `locales/`, `--lang`, EN-Docs, GUI-Umschalter | 1–2 |
+| 16 OK | Lokalisierung | `locales/`, `--lang`, EN-Docs, GUI-Umschalter | 1–2 |
 
 Gesamt ≈ 28–33 Tage; nach Paket 3 deutlich belastbarer als heute.
 

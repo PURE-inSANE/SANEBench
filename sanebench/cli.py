@@ -7,7 +7,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, report, runner
+from . import config, i18n, report, runner
+from .i18n import t
 from .studio import Studio, StudioError
 
 
@@ -17,17 +18,18 @@ def cmd_models(args) -> int:
         status = studio.status()
         models = studio.loaded_models()
     except StudioError as exc:
-        print(f"Studio nicht erreichbar: {exc}")
+        print(t("error.studio_unreachable", error=exc))
         return 1
     inf = status or {}
-    print(f"Aktiv: {status.get('active_model') or '-'}")
-    print(f"Offload: mode={inf.get('gpu_memory_mode')} n_cpu_moe={inf.get('n_cpu_moe')} "
-          f"ctx={inf.get('context_length')} resident={round((inf.get('resident_mib') or 0)/1024, 1)} GB")
-    print("Geladen:")
+    print(t("models.title", model=inf.get("active_model") or "-"))
+    print(t("models.offload", mode=inf.get("gpu_memory_mode"), n_cpu_moe=inf.get("n_cpu_moe"),
+            ctx=inf.get("context_length"),
+            resident=round((inf.get("resident_mib") or 0)/1024, 1)))
+    print(t("models.loaded"))
     for m in models:
-        print(f"  - {m.get('id')}  quant={m.get('quant')}  ctx={m.get('context_length')}")
+        print(t("models.item", id=m.get("id"), quant=m.get("quant"), ctx=m.get("context_length")))
     if not models:
-        print("  (keine)")
+        print(t("models.none"))
     return 0
 
 
@@ -87,6 +89,10 @@ def cmd_run(args) -> int:
     system_watt = args.system_watt if args.system_watt is not None else _env_float("SANEBENCH_SYSTEM_WATT")
     price_kwh = args.price_kwh if args.price_kwh is not None else _env_float("SANEBENCH_PRICE_KWH")
 
+    cats_label = ", ".join(cats) if cats else "all"
+    print(t("run.starting", categories=cats_label,
+            limit=limit if limit is not None else "-", repeats=args.repeat))
+
     run_obj = runner.run(
         model=args.model or "active",
         categories=cats,
@@ -104,11 +110,9 @@ def cmd_run(args) -> int:
     md_path, html_path = report.write_reports(run_obj.run_id)
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     print()
-    print(f"Gesamtwertung: {summary['aggregate']['overall']}  "
-          f"pass^k: {summary['aggregate']['pass_k']}  "
-          f"CI: {summary['aggregate']['ci']}")
-    print(f"Report:    {md_path}")
-    print(f"Dashboard: {html_path}")
+    print(t("run.summary", overall=summary['aggregate']['overall'],
+            pass_k=summary['aggregate']['pass_k'], ci=summary['aggregate']['ci']))
+    print(t("run.report_paths", md=md_path, html=html_path))
     return 0 if not summary["aggregate"]["errors"] else 3
 
 
@@ -207,12 +211,12 @@ def cmd_publish(args) -> int:
     path = bundle.build_bundle(run_dir, out)
     ok, problems = bundle.verify_bundle(path)
     size = path.stat().st_size / 1024
-    print(f"Bundle: {path} ({size:.0f} KB)")
-    print("Prüfung: " + ("ok" if ok else f"{len(problems)} Probleme"))
+    print(t("publish.bundle", path=path, size=f"{size:.0f}"))
+    print(t("publish.check_ok") if ok else t("publish.check_problems", count=len(problems)))
     for p in problems[:10]:
-        print("  -", p)
+        print(t("publish.problem", problem=p))
     if args.public:
-        print("Hinweis: öffentliche Sichtung nicht automatisch – Privacy-Diff folgt in Paket 6.")
+        print(t("publish.public_hint"))
     return 0 if ok else 1
 
 
@@ -221,11 +225,11 @@ def cmd_verify(args) -> int:
 
     ok, problems = bundle.verify_bundle(Path(args.bundle))
     if ok:
-        print(f"OK: {args.bundle} – alle Hashes stimmen, keine fremden Dateien.")
+        print(t("verify.ok", bundle=args.bundle))
         return 0
-    print(f"FEHLER: {len(problems)} Abweichungen in {args.bundle}")
+    print(t("verify.fail", count=len(problems), bundle=args.bundle))
     for p in problems[:20]:
-        print("  -", p)
+        print(t("verify.problem", problem=p))
     return 1
 
 
@@ -240,12 +244,13 @@ def cmd_estimate(args) -> int:
             return 2
         cats = prof["categories"]
     result = est.estimate(cats, limit=args.limit, repeats=args.repeat)
-    print(f"Tests: {result['tests']} × {args.repeat} Versuch(e)")
-    print(f"Dauer: ~{result['minutes']:.0f} min  "
-          f"(Annahme: {result['assumed_prefill_tps']:.0f} tok/s Prefill, "
-          f"{result['assumed_decode_tps']:.1f} tok/s Decode, Quelle: {result['source']})")
+    print(t("estimate.tests", tests=result['tests'], repeats=args.repeat))
+    print(t("estimate.summary", minutes=f"{result['minutes']:.0f}",
+            prefill=f"{result['assumed_prefill_tps']:.0f}",
+            decode=f"{result['assumed_decode_tps']:.1f}", source=result['source']))
     for cat, data in sorted(result["categories"].items()):
-        print(f"  {cat:<20} {data['tests']:>3} Tests  ~{data['seconds']/60:.1f} min")
+        print(t("estimate.category", category=cat, tests=data['tests'],
+                minutes=f"{data['seconds']/60:.1f}"))
     return 0
 
 
@@ -281,8 +286,7 @@ def cmd_report(args) -> int:
             print(f"{row['run_id']}  {score:>6}  {row['model']}")
         return 0
     md_path, html_path = report.write_reports(args.run)
-    print(f"Report:    {md_path}")
-    print(f"Dashboard: {html_path}")
+    print(t("run.report_paths", md=md_path, html=html_path))
     return 0
 
 
@@ -294,7 +298,11 @@ def main(argv=None) -> int:
     except (AttributeError, ValueError):
         pass
 
-    p = argparse.ArgumentParser(prog="sanebench", description="KI-Modell-Test-Suite (Unsloth Studio)")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--lang", choices=["de", "en"], default=None,
+                        help="UI-Sprache (Default: SANEBENCH_LANG, config.yaml oder en)")
+    p = argparse.ArgumentParser(prog="sanebench", parents=[common],
+                                description="KI-Modell-Test-Suite (Unsloth Studio)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sp = sub.add_parser("models", help="Aktives Modell und Offload-Status anzeigen")
@@ -372,6 +380,7 @@ def main(argv=None) -> int:
     sp.set_defaults(func=cmd_report)
 
     args = p.parse_args(argv)
+    i18n.set_language(args.lang)
     if getattr(args, "categories", None) and isinstance(args.categories, str):
         args.categories = [c.strip() for c in args.categories.split(",") if c.strip()]
     if getattr(args, "test", None) and isinstance(args.test, str):

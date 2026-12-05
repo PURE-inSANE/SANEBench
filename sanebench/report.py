@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from . import config
+from .i18n import t
 
 
 def find_run(run_id: str) -> Path:
@@ -15,7 +16,7 @@ def find_run(run_id: str) -> Path:
             run_id = pointer.read_text(encoding="utf-8").strip()
     path = config.RESULTS_DIR / run_id
     if not path.exists():
-        raise SystemExit(f"Run nicht gefunden: {path}")
+        raise SystemExit(t("report.missing", path=path))
     return path
 
 

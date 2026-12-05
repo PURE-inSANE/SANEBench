@@ -17,6 +17,9 @@ python -m venv .venv
 # Was ist geladen / verfügbar?
 .\.venv\Scripts\python.exe -m sanebench models
 
+# UI-Sprache Englisch (global vor dem Subcommand)
+.\.venv\Scripts\python.exe -m sanebench --lang en models
+
 # Schnelltest: 2 Tests pro Kategorie auf dem aktiven Modell
 .\.venv\Scripts\python.exe -m sanebench run --profile quick
 

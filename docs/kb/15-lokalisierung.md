@@ -1,6 +1,6 @@
 # 15 – Lokalisierung
 
-Stand: 2026-12-05 · Status: **konzipiert** (Roadmap Paket 16)
+Stand: 2026-12-05 · Status: **Grundgerüst umgesetzt (Paket 16); Item-Varianten folgen**
 
 Ziel: SANEBench ist auf GitHub für ein internationales Publikum nutzbar. Deutsch bleibt die
 Entwicklungssprache, Englisch wird die Standardsprache der Veröffentlichung.
