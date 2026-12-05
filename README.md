@@ -31,6 +31,10 @@ python -m venv .venv
 
 # Report + Dashboard neu bauen
 .\.venv\Scripts\python.exe -m sanebench report --run latest
+
+# Agenten-Anleitung für OpenCode, Claude Code, Codex (Text/JSON/Plan)
+.\.venv\Scripts\python.exe -m sanebench agent
+.\.venv\Scripts\python.exe -m sanebench agent --json
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
@@ -64,8 +68,8 @@ docs/plan/         Ausbauplan (roadmap.md)
 results/           Messläufe (nicht versioniert)
 ```
 
-Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes). Geplant: `sweep`, `ui`, `image`,
-`ext` (Community-Extensions).
+Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes), `agent` (Anleitung für
+fremde Agenten). Geplant: `sweep`, `image`, `ext` (Community-Extensions).
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 
 Übergabe und Projektstatus: **[HandOver.md](HandOver.md)**

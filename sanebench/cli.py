@@ -233,6 +233,21 @@ def cmd_ui(args) -> int:
     return 0
 
 
+def cmd_agent(args) -> int:
+    """Anleitung für fremde Agenten ausgeben (Text, JSON oder Dry-Run-Plan)."""
+    from . import agent
+
+    if args.plan:
+        print(json.dumps(agent.plan_json(), ensure_ascii=False, indent=2)
+              if args.json else agent.plan_text())
+        return 0
+    if args.json:
+        print(json.dumps(agent.guide_json(), ensure_ascii=False, indent=2))
+    else:
+        print(agent.guide_text())
+    return 0
+
+
 def cmd_report(args) -> int:
     if args.compare:
         print(report.compare(args.compare))
@@ -312,6 +327,11 @@ def main(argv=None) -> int:
     sp = sub.add_parser("verify", help="Bundle-Hashes prüfen")
     sp.add_argument("bundle", help="Pfad zur Zip-Datei")
     sp.set_defaults(func=cmd_verify)
+
+    sp = sub.add_parser("agent", help="Anleitung für fremde Agenten ausgeben")
+    sp.add_argument("--json", action="store_true", help="maschinenlesbare Anleitung")
+    sp.add_argument("--plan", action="store_true", help="nur Plan (Dry-Run), keine Aktionen")
+    sp.set_defaults(func=cmd_agent)
 
     sp = sub.add_parser("report", help="Report/Dashboard neu bauen")
     sp.add_argument("--run", default="latest")
