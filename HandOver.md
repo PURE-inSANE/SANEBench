@@ -19,67 +19,34 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 
 ## 2. Aktueller Stand
 
-| Bereich | Status |
+Stand 2026-12-05: **103 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API getestet.
+
+| Paket | Status |
 |---|---|
-| Studio-Client (Auth, Token-Refresh, Streaming, Tools) | fertig, im Einsatz |
-| 7 Kategorien, 38 Tests als YAML | fertig |
-| Check-Engine (19 Typen, JSON-Schema-Teilmenge) | fertig, 11 Unit-Tests grün |
-| Runner + Persistenz (`results/<run>/raw`, `summary.json`) | fertig |
-| Markdown-Report + HTML-Dashboard | fertig |
-| Ladeprofile + Startskript + Autostart | fertig |
-| PureBasic-Compile-Checks | **inaktiv** (kein `pbcompiler` installiert) |
-| PB-MCP-A/B-Vergleich | konzipiert, nicht implementiert |
-| Store/SQLite, `pass^k`, Wilson-CI, Manifest, `replay` | **fertig** (Paket 1) |
-| Executor (compile/run/assert, Loop, guided/unguided) | **fertig** (Paket 2, visuelle Tests offen) |
-| Autotune (Kandidaten, Cache, Dry-Run) | **fertig** (Paket 3; Dauerprognose folgt) |
-| GUI Stufe 1 (Run + Ergebnisse) | geplant (Paket 5) |
-| Agenten-Modus (`AGENTS.md`, Skill, `agent`) | geplant (Paket 9, siehe `docs/kb/12-agenten-modus.md`) |
-| Soft-Judge (`--judge local/cloud`) | geplant (Paket 10) |
-| Community-Extensions (`ext`-Befehle) | geplant (Paket 11, siehe `docs/kb/13-community-extensions.md`) |
-| Extension-Feedback („useless test") | geplant (Paket 12) |
-| Energie/Kosten (Wh, €/1M Tokens) | geplant (Paket 13, siehe `docs/kb/14-betriebsmessungen.md`) |
-| Determinismus-Canary | geplant (Paket 14) |
-| Backend-/Harness-Parität | geplant (Paket 15) |
-| Lokalisierung (EN) | geplant (Paket 16, siehe `docs/kb/15-lokalisierung.md`) |
-| Publish-Bundle + `verify` | **fertig** (Paket 6 Kern); Leaderboard folgt |
-| Bild-Track (Diffusion) | geplant (Paket 7) |
+| 1 Fundament (Store, Hashes, pass^k, CI, replay) | fertig |
+| 2 Executor (compile/run/stdout, Artefakte, Loop, guided) | fertig |
+| 3 Autotune + Dauerprognose | fertig |
+| 4 Visuell 2D (`image_spec`, Pillow, spec.json) | fertig; 3D offen |
+| 5 GUI Stufe 1 (Läufe, Filter, Drilldown) | fertig |
+| 6 Publish/Verify (Bundles, Checksums) | Kern fertig; Leaderboard offen |
+| 8 GUI Stufe 2 (Setup, Autotune, Publish, API) | fertig |
+| 9 Agenten-Modus (AGENTS.md, Skill, agent, Review-Schema) | fertig |
+| 10 Soft-Judge (Rubric, Stichprobe, soft_score) | fertig |
+| 11 Extensions (Manifest, Loader, ext-Befehle) | Kern fertig; Registry offen |
+| 12 Extension-Feedback (Votes, 2-von-2) | fertig |
+| 13 Energie/Kosten (GPU+System, Wh, EUR) | fertig |
+| 14 Determinismus-Canary | fertig |
+| 15 Backend-Adapter (OpenAI-kompatibel, probe, parity) | teilweise; Harness-Vergleich offen |
+| 16 Lokalisierung (locales, --lang) | Grundgerüst fertig; Item-Varianten offen |
+| 7 Bild-Track (Diffusion) | **offen** (kein Diffusionsmodell installiert) |
+| 4b 3D-Silhouettentest | **offen** (braucht Grafikkontext/Session) |
 
-### Letzter Volllauf: `20261205-024931` – **38/38, Score 1,0**
+### Verifikation (letzter Durchgang)
 
-| Kategorie | Tests | Score | übersprungene Checks |
-|---|---:|---:|---:|
-| instruction-format | 6 | 1,0 | 0 |
-| tool-calling | 6 | 1,0 | 0 |
-| coding | 6 | 1,0 | **4** (kein pbcompiler) |
-| long-context | 5 | 1,0 | 0 |
-| german | 5 | 1,0 | 0 |
-| knowledge | 6 | 1,0 | 0 |
-| performance | 4 | 1,0 | 0 |
-
-> **Wichtig: 1,0 heißt nicht „perfektes Modell", sondern „Suite ist für dieses Modell zu leicht".**
-> Die Stufe 1 ist damit erschöpft. Nächste Stufe muss härter prüfen (siehe
-> `docs/kb/09-offene-punkte.md`, Abschnitt „Suite-Sättigung").
-
-### Performance des Modells (gleicher Lauf)
-
-| Test | Prompt-Tokens | Completion | TTFT | tok/s |
-|---|---:|---:|---:|---:|
-| perf-short | 58 | 64 | 0,84 s | 45,8 |
-| perf-medium-prefill | 2 035 | 10 | 0,58 s (Cache-Treffer) | 45,1 |
-| perf-long-prefill | 7 764 | 10 | 20,6 s → **~377 tok/s Prefill** | 42,2 |
-| perf-generation-200 | 80 | 274 | 0,99 s | 35,9 |
-
-### Entwicklung über die Läufe
-
-| Lauf | Umfang | Score | Anlass |
-|---|---|---:|---|
-| 1 | 29 Tests | 0,569 | Tool-Format-Fehler, Reasoning-Budget |
-| 2 | 38 Tests | 0,757 | Format/Tools grün, Long-Context rot |
-| 3 | 26 Tests | 0,760* | Deutsch/Wissen grün |
-| 4 | 15 Tests | 0,956 | Long-Context, Performance grün |
-| 5 | 38 Tests | **1,0** | Coding-Checks gelockert, Prompts präzisiert |
-
-\* Nachlaufscore, nicht mit Vollläufen vergleichbar.
+- `unittest discover`: 103 Tests OK
+- `models`, `estimate`, `agent --json`, `backends --probe`, `ext list` laufen
+- gefunden und behoben: `backends.probe` wertete HTTP 401 als „nicht erreichbar" (Commit `f0f0700`)
+- offener Punkt: `run.progress` ist im Katalog, der Runner nutzt es noch nicht
 
 ## 3. Schnellstart
 
