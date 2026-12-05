@@ -17,19 +17,50 @@ Rechner optimiert läuft. Die Suite ist aber modellagnostisch.
 | Bereich | Status |
 |---|---|
 | Studio-Client (Auth, Token-Refresh, Streaming, Tools) | fertig, im Einsatz |
-| 7 Kategorien, 33 Tests als YAML | fertig |
+| 7 Kategorien, 38 Tests als YAML | fertig |
 | Check-Engine (19 Typen, JSON-Schema-Teilmenge) | fertig, 11 Unit-Tests grün |
 | Runner + Persistenz (`results/<run>/raw`, `summary.json`) | fertig |
 | Markdown-Report + HTML-Dashboard | fertig |
 | Ladeprofile + Startskript + Autostart | fertig |
 | PureBasic-Compile-Checks | **inaktiv** (kein `pbcompiler` installiert) |
 | PB-MCP-A/B-Vergleich | konzipiert, nicht implementiert |
-| Long-Context/Performance im Volllauf | läuft / Ergebnisse in `results/` |
 
-**Erster valider Messlauf (5 Kategorien, 29 Tests):** Gesamtwertung **0,569** – belastbar sind
-davon die Kategorien `instruction-format` (nach Fix der Reasoning-Budgets 0,94) und
-`tool-calling` (**1,0**, alle 6 Tests). Die Coding-/Deutsch-/Wissen-Werte aus Lauf 1 sind
-teilweise Artefakte des Token-Budgets (siehe `docs/kb/09-offene-punkte.md`).
+### Letzter Volllauf: `20261205-024931` – **38/38, Score 1,0**
+
+| Kategorie | Tests | Score | übersprungene Checks |
+|---|---:|---:|---:|
+| instruction-format | 6 | 1,0 | 0 |
+| tool-calling | 6 | 1,0 | 0 |
+| coding | 6 | 1,0 | **4** (kein pbcompiler) |
+| long-context | 5 | 1,0 | 0 |
+| german | 5 | 1,0 | 0 |
+| knowledge | 6 | 1,0 | 0 |
+| performance | 4 | 1,0 | 0 |
+
+> **Wichtig: 1,0 heißt nicht „perfektes Modell", sondern „Suite ist für dieses Modell zu leicht".**
+> Die Stufe 1 ist damit erschöpft. Nächste Stufe muss härter prüfen (siehe
+> `docs/kb/09-offene-punkte.md`, Abschnitt „Suite-Sättigung").
+
+### Performance des Modells (gleicher Lauf)
+
+| Test | Prompt-Tokens | Completion | TTFT | tok/s |
+|---|---:|---:|---:|---:|
+| perf-short | 58 | 64 | 0,84 s | 45,8 |
+| perf-medium-prefill | 2 035 | 10 | 0,58 s (Cache-Treffer) | 45,1 |
+| perf-long-prefill | 7 764 | 10 | 20,6 s → **~377 tok/s Prefill** | 42,2 |
+| perf-generation-200 | 80 | 274 | 0,99 s | 35,9 |
+
+### Entwicklung über die Läufe
+
+| Lauf | Umfang | Score | Anlass |
+|---|---|---:|---|
+| 1 | 29 Tests | 0,569 | Tool-Format-Fehler, Reasoning-Budget |
+| 2 | 38 Tests | 0,757 | Format/Tools grün, Long-Context rot |
+| 3 | 26 Tests | 0,760* | Deutsch/Wissen grün |
+| 4 | 15 Tests | 0,956 | Long-Context, Performance grün |
+| 5 | 38 Tests | **1,0** | Coding-Checks gelockert, Prompts präzisiert |
+
+\* Nachlaufscore, nicht mit Vollläufen vergleichbar.
 
 ## 3. Schnellstart
 

@@ -4,15 +4,22 @@ Stand 2026-12-05 · priorisiert
 
 ## Blockierend für aussagekräftige Ergebnisse
 
-1. **`pbcompiler` fehlt.** Alle 5 PureBasic-Compile-Checks sind `skipped`. Ohne Compiler testet
-   die Kategorie nur Regex-Muster, nicht Kompilierbarkeit.
+1. **Suite-Sättigung: 38/38 = 1,0.** Der Volllauf `20261205-024931` besteht alle Tests. Das ist
+   kein Modellurteil, sondern ein Signal, dass Stufe 1 zu leicht ist. Konkrete Härtungen:
+   - **Multi-Sample** (3 Läufe, Quote statt Einzelurteil) – deckt Streuung auf.
+   - **Harte Varianten**: 3-fach verschachtelte JSON-Schemata, Tool-Ketten mit Fehlerinjektion
+     (Tool liefert 500), 64k/128k-Needles statt 32k, Widerspruchstests („zwei Quellen
+     widersprechen sich – entscheide begründet").
+   - **Strikte Negativ-Constraints**, die Modelle gern brechen: „kein Wort aus dieser Liste",
+     „maximal 40 Wörter **inklusive** Code".
+   - **`pbcompiler` installieren** – dann misst die Coding-Kategorie Kompilierbarkeit statt Regex.
+2. **`pbcompiler` fehlt.** Alle 4 Compile-Checks sind `skipped`. Ohne Compiler testet die
+   Kategorie nur Muster, nicht Kompilierbarkeit.
    → PureBasic 6.41 installieren oder `%PBCOMPILER%` auf einen vorhandenen `pbcompiler.exe` setzen.
-2. **Long-Context- und Performance-Kategorie sind noch nicht gelaufen** (erster Lauf deckte
-   nur 5 Kategorien ab). Erwartete Laufzeit 15–30 min.
 
 ## Fachliche Lücken
 
-3. **PB-MCP-A/B fehlt.** Vergleich „Modell mit vs. ohne `purebasic-pb`-Werkzeuge" ist konzipiert
+2. **PB-MCP-A/B fehlt.** Vergleich „Modell mit vs. ohne `purebasic-pb`-Werkzeuge" ist konzipiert
    (`06-purebasic.md`), aber nicht implementiert: Studio muss die MCP-Server-IDs an den Chat
    durchreichen (`/api/mcp/servers`, Chat-Parameter). Die Suite braucht dafür ein Feld
    `mcp: [server-ids]` pro Test.
