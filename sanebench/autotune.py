@@ -18,6 +18,8 @@ from .studio import Studio, StudioError
 
 CACHE_FILE = config.RESULTS_DIR / "autotune.json"
 PROMPT = "Schreibe einen kurzen Satz über Handwerkzeuge."
+FILLER = ("Die Werkstatt am Rand der Stadt riecht nach Öl und kaltem Metall. "
+          "An der Wand hängen Zangen, deren Griffe blank poliert sind. ")
 
 
 def cache_key(status: dict) -> str:
@@ -60,14 +62,20 @@ def build_candidates(status: dict, quick: bool = False) -> list[dict]:
     return cands
 
 
-def measure(studio: Studio, model: str, runs: int = 3) -> tuple[float, float, float]:
-    """(decode_tps_median, ttft_s, resident_mib)"""
+def measure(studio: Studio, model: str, runs: int = 3,
+            prefill_blocks: int = 40) -> dict:
+    """Misst Decode-Rate und Prefill mit einem realistischen Prompt.
+
+    Ein 10-Token-Prompt trifft nur den Cache und sagt nichts über den Prefill.
+    Deshalb wird ein Fülltext (~40 Blöcke ≈ 1.200 Tokens) vorangestellt.
+    """
+    filler = "\n\n".join([FILLER] * max(1, prefill_blocks)) + "\n\n" + PROMPT
     rates: list[float] = []
     ttfts: list[float] = []
     resident = 0.0
     for _ in range(runs):
         res = studio.chat(
-            [{"role": "user", "content": PROMPT}], model=model, stream=True,
+            [{"role": "user", "content": filler}], model=model, stream=True,
             max_tokens=96, temperature=0.0, reasoning_effort="none",
         )
         if res.completion_tokens and res.latency_s:
@@ -78,7 +86,8 @@ def measure(studio: Studio, model: str, runs: int = 3) -> tuple[float, float, fl
         resident = float(st.get("resident_mib") or 0)
     tps = statistics.median(rates) if rates else 0.0
     ttft = statistics.median(ttfts) if ttfts else 0.0
-    return (round(tps, 2), round(ttft, 3), resident)
+    return {"decode_tps": round(tps, 2), "ttft_s": round(ttft, 3),
+            "resident_mib": resident}
 
 
 def tune(model: str | None = None, quick: bool = False, force: bool = False,
@@ -117,12 +126,17 @@ def tune(model: str | None = None, quick: bool = False, force: bool = False,
                 load_mode=cand["load_mode"],
                 force=True,
             )
-            tps, ttft, resident = measure(studio, model)
-            fits = (limit is None) or (resident <= limit)
-            results.append({**cand, "decode_tps": tps, "ttft_s": ttft,
-                            "resident_mib": resident, "fits_ram": fits})
-            progress(f"    {cand['name']}: {tps} tok/s, TTFT {ttft*1000:.0f} ms, "
-                     f"resident {resident/1024:.1f} GB, fits={fits}")
+            m = measure(studio, model)
+            after = studio.status()
+            fits = (limit is None) or (m["resident_mib"] <= limit)
+            results.append({**cand, **m,
+                            "actual_context": after.get("context_length"),
+                            "actual_mode": after.get("gpu_memory_mode"),
+                            "actual_n_cpu_moe": after.get("n_cpu_moe"),
+                            "fits_ram": fits})
+            progress(f"    {cand['name']}: {m['decode_tps']} tok/s, "
+                     f"TTFT {m['ttft_s']*1000:.0f} ms, resident {m['resident_mib']/1024:.1f} GB, "
+                     f"ctx {after.get('context_length')}, fits={fits}")
         except StudioError as exc:
             results.append({**cand, "error": str(exc)[:300]})
             progress(f"    {cand['name']}: FEHLER {exc}")

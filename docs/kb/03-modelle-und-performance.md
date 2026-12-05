@@ -34,27 +34,25 @@ Agent-Kontexte sind mehr wert als ~1–3 % Benchmark. K_S spart nur 1 GB und kos
 
 ## Gemessene Performance (Qwen4-35B-A3B, UD-Q4_K_M, llama.cpp b12966)
 
-| Konfiguration | Kontext | tok/s | GPU-Gewichte | Resident |
+**Streaming, realistischer Prefill (~1.200 Tokens), 3 Läufe, Median:**
+
+| Konfiguration | Kontext | Decode | Prefill/TTFT | Resident |
 |---|---:|---:|---:|---:|
-| `auto` | 70 144 (automatisch) | 6,7 | 8,9 GB | 10,2 GB |
-| `manual`, `n_cpu_moe=30` | 32k | 5,6 | 8,4 GB | 10,2 GB |
-| `manual`, `n_cpu_moe=41` | 32k | 10,8 | 2,5 GB | 4,4 GB |
-| **`manual`, `n_cpu_moe=41`** | **128k** | **10,5** | 2,4 GB | 7,0 GB |
+| `auto` (Studio-Planung) | 131 072 | 43,3 tok/s | 108 ms | 9,8 GB |
+| `manual`, `n_cpu_moe=41` | 131 072 | 43,9 tok/s | 127 ms | 7,0 GB |
 
-### Warum „alle Experten auf CPU" schneller ist
+**Ergebnis: praktisch gleich schnell – aber `n_cpu_moe=41` braucht 2,8 GB weniger VRAM**
+bei identischem Kontext. Der Vorteil ist Kopfraum (mehr KV-Cache, Reserven für Vision), nicht
+Rohgeschwindigkeit.
 
-1. Nur 2,4 GB Gewichte belegen VRAM → viel Platz für KV-Cache und Compute-Buffer.
-2. Kein `overflow_layers` mehr → llama.cpp muss keine Layer teilen.
-3. **MTP-Speculative bleibt aktiv.** Im Auto-Modus meldet der Status
-   `spec_fallback_reason: mtp_partial_offload`; bei vollständigem Experten-Offload ist das Feld leer.
-4. Der Vision-Encoder bleibt auf der GPU (`mmproj_fallback_reason` leer).
+### Korrektur einer früheren Messung
 
-### Streaming-Tempo
+Frühere Zahlen (6,7 vs. 10,5 tok/s, „+58 %") stammten aus **Non-Streaming**-Aufrufen und waren
+nicht vergleichbar: ohne Streaming fehlen MTP-Speculation und realistische Inter-Token-Zeiten.
+Seit die Suite durchgängig streamt, liegen beide Varianten innerhalb der Messstreuung.
 
-Mit `stream: true` und aktivem MTP liegen kurze Antworten bei **35–57 tok/s**
-(Completion-Tokens inkl. Reasoning). Der frühere Non-Streaming-Messwert von 10,5 tok/s
-unterschätzt das Modell deutlich – vermutlich anderer Scheduler-Pfad ohne Speculation.
-**Für Vergleiche immer dieselbe Messart verwenden** (die Suite nutzt Streaming).
+Lehre für alle Vergleiche: **gleiche Messart, gleicher Prefill, mehrere Läufe.** Ein einzelner
+Non-Streaming-Aufruf ist keine belastbare Grundlage.
 
 ## Weitere installierte/n bekannte Modelle (Stand 2026-12-05)
 

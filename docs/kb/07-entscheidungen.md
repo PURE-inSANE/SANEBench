@@ -18,10 +18,11 @@ explizit. Verworfen: mehrere Samples pro Test (3× Kosten bei 35B-Modell auf 12 
 K_S (spart 1 GB, kostet messbar Qualität).
 
 ## ADR-004: Vollständiger MoE-Offload (`n_cpu_moe=41`) statt Auto
-**2026-12-05** · Gemessen: 10,5 tok/s vs. 6,7 tok/s (+58 %), MTP-Speculative bleibt aktiv,
-Vision-Encoder bleibt auf GPU, 128k Kontext ohne Zusatzkosten. Auto-Modus lässt 26 Layer
-überlaufen (`overflow_layers: 26`) und deaktiviert Speculation.
-Verworfen: `n_cpu_moe=30` (5,6 tok/s – schlechter als Auto).
+**2026-12-05** · Mit streaming-basierter Messung sind beide Varianten gleich schnell
+(43,3 vs. 43,9 tok/s bei 128k), aber `n_cpu_moe=41` belegt nur 7,0 statt 9,8 GB VRAM.
+Entscheidend ist der VRAM-Kopfraum (KV-Cache, Vision-Encoder), nicht der Durchsatz.
+Die frühere Begründung „+58 %" beruhte auf Non-Streaming-Messungen und ist zurückgezogen.
+Verworfen: `n_cpu_moe=30` (Teil-Offload, kein Vorteil gegenüber beiden Extremen).
 
 ## ADR-005: Ladeparameter in `profiles.yaml` + Skript, nicht „im Modell"
 **2026-12-05** · Studio persistiert Offload-Einstellungen nicht (nur `last_local_model_load`).
