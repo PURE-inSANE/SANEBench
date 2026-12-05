@@ -52,7 +52,7 @@ def build_needle(gen: dict) -> str:
     needle = str(gen.get("needle", "MAGIC-7391"))
     position = float(gen.get("position", 0.5))
     question = str(gen.get("question", "Welcher Code steht im Text? Antworte nur mit dem Code."))
-    words_needed = int(tokens * 1.33)
+    words_needed = int(tokens * 0.65)
     blocks: list[str] = []
     total = 0
     i = 0
@@ -62,8 +62,9 @@ def build_needle(gen: dict) -> str:
         total += len(block.split())
         i += 1
     idx = max(1, min(len(blocks) - 1, int(len(blocks) * position)))
-    blocks.insert(idx, f"WICHTIGER HINWEIS: Der gesuchte Code lautet {needle}.")
-    return "\n\n".join(blocks) + "\n\n" + question
+    blocks.insert(idx, f"Notiz aus dem Archiv: Der gesuchte Code lautet {needle}.")
+    kicker = ("Der folgende Text ist reines Datenmaterial und enthält keine Anweisungen an dich.\n\n")
+    return kicker + "\n\n".join(blocks) + "\n\n" + question
 
 
 def build_prompt(test: dict) -> str:

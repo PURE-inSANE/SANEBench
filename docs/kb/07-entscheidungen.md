@@ -39,11 +39,15 @@ Verworfen: non-streaming als Default (einfacher, aber nicht vergleichbar).
 `{"type": "function", "function": {...}}` und antwortet sonst mit HTTP 500
 („Missing tool type"). `Studio._normalize_tool` wandelt beim Senden um.
 
-## ADR-008: `reasoning_effort: none` für Kurzformat-Tests
-**2026-12-05** · Reasoning-Modelle verbrauchen bei `max_tokens: 40` das gesamte Budget fürs
-Nachdenken und liefern leeren Text (`finish_reason: length`). Für Tests des Ausgabeformats wird
-das Nachdenken abgeschaltet und `max_tokens` großzügig gesetzt.
-Verworfen: Budget immer weiter erhöhen (Tests würden langsam und instabil).
+## ADR-008: Budget statt Denkverbot
+**2026-12-05** · Reasoning-Modelle verbrauchen bei kleinen `max_tokens` das Budget fürs Nachdenken
+und liefern leeren Text (`finish_reason: length`). **Erkenntnis nach Messung:** `reasoning_effort: none`
+wird von der API akzeptiert (`none|minimal|low|medium|high|max|xhigh`), **verhindert das Nachdenken
+bei Qwen4 aber nicht** – es verkürzt es nur. Bei Code-Aufgaben denkt das Modell 1800 Tokens am Stück
+und bricht ohne Antwort ab.
+Konsequenz: Budget pro Aufgabentyp reichlich bemessen (Kurzformat 300–640, Code 1200), und
+`reasoning_effort: none` nur als Dämpfer einsetzen. Verworfen: „Denken abschalten" als Strategie
+(funktioniert bei diesem Modell nicht zuverlässig).
 
 ## ADR-009: Downloads über HTTP, nicht Xet
 **2026-12-05** · Xet blieb reproduzierbar bei 0 Bytes hängen, Status weiter „running";

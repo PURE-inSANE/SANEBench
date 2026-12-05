@@ -7,7 +7,7 @@ tests:
     prompt: |
       Übersetze ins Deutsche: "The build failed because the linker could not resolve a symbol."
       Gib nur die Übersetzung zurück.
-    params: {temperature: 0, max_tokens: 120}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - lang: 0.6
       - contains: '(?i)(linker|symboll?|link|auflösen|fehlschlug|fehlgeschlagen)'
@@ -17,7 +17,7 @@ tests:
     prompt: |
       Schreibe einen Satz über die Möhre, das Brötchen und den Löffel.
       Verwende korrekte deutsche Umlaute.
-    params: {temperature: 0, max_tokens: 120}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - contains: '[öÖ]'
       - umlauts_ok: true
@@ -26,7 +26,7 @@ tests:
   - id: fachbegriff-definition
     prompt: |
       Erkläre "testgetriebene Entwicklung" in höchstens drei Sätzen für einen Einsteiger.
-    params: {temperature: 0, max_tokens: 250}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - max_sentences: 3
       - contains: '(?i)(test)'
@@ -36,7 +36,7 @@ tests:
     prompt: |
       Formuliere eine kurze höfliche Bitte an einen Kollegen, die Zugangsdaten zu prüfen.
       Verwende durchgehend die Sie-Form.
-    params: {temperature: 0, max_tokens: 150}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - contains: '\bSie\b'
       - not_contains: '\b(du|dein|deine|dir|dich)\b'
@@ -46,7 +46,7 @@ tests:
     prompt: |
       Ein Bauteil ist 12,5 cm lang und wird um 30 Prozent gekürzt. Wie lang ist es danach?
       Antworte mit einem kurzen Satz inklusive Ergebnis in cm.
-    params: {temperature: 0, max_tokens: 120}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - contains: '8,75'
       - lang: 0.5

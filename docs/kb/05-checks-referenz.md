@@ -66,7 +66,9 @@ Schema-Bibliothek als Abhängigkeit.
 1. **`not_contains` ist case-insensitive.** `not_contains: 'Paris'` schlägt auch bei korrektem
    `PARIS` fehl. Wenn Groß-/Kleinschreibung Teil des Tests ist, `not_regex` mit `(?-i)` nutzen.
 2. **Reasoning frisst das Token-Budget.** Bei Qwen4 gehen bei kleinen `max_tokens` alle Tokens
-   ins Nachdenken → `finish_reason: length`, `text` leer. Deshalb bei Kurzformat-Tests
-   `reasoning_effort: none` **und** ausreichend `max_tokens` setzen.
+   ins Nachdenken → `finish_reason: length`, `text` leer. `reasoning_effort: none` dämpft das
+   nur, es schaltet es nicht ab (gemessen: 40 Reasoning-Tokens bei `none`). Deshalb: Budget
+   großzügig (Kurzformat 300–640, Code 1200+) und im Report `completion_tokens_details.reasoning_tokens`
+   prüfen, bevor ein Fail als Modellschwäche gelesen wird.
 3. **Regex-Anker** gelten für die gesamte Antwort inkl. Whitespace – `^\s*OK\s*$` statt `^OK$`.
 4. **Check-Namen sind exakt** – ein Tippfehler wird als `skipped` gewertet (sichtbar im Report).

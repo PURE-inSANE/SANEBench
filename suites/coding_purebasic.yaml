@@ -9,7 +9,7 @@ tests:
     prompt: |
       Schreibe ein vollständiges PureBasic-Programm, das "Hallo Welt" auf der Konsole ausgibt
       und auf Enter wartet. Nur Code in einem ```purebasic-Block, keine Erklärung.
-    params: {temperature: 0, max_tokens: 400}
+    params: {temperature: 0, max_tokens: 1600}
     checks:
       - purebasic_compile: true
       - regex: '(?i)PrintN|Print\('
@@ -21,11 +21,11 @@ tests:
       Schreibe ein PureBasic-Programm mit einer Prozedur SortArrayInts(*array.Integer, count.i),
       die ein Integer-Array aufsteigend sortiert (eigener Algorithmus, kein SortArray).
       Danach ein Beispiel, das 5 Werte sortiert und ausgibt. Nur Code.
-    params: {temperature: 0, max_tokens: 800}
+    params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
     checks:
       - purebasic_compile: true
       - regex: '(?i)Procedure\s+SortArrayInts'
-      - regex: '(?i)Dim\s+\w+\.i'
+      - regex: '(?i)(Dim|Global)\s+\w+\.(i|l)\('
       - not_contains: '(?i)\bSortArray\('
 
   - id: pb-file-read-lines
@@ -34,7 +34,7 @@ tests:
       Schreibe ein PureBasic-Programm, das die Datei "bericht.txt" zeilenweise liest und jede
       Zeile mit Zeilennummer ausgibt. Fehlerbehandlung: Datei existiert nicht -> Meldung.
       Nur Code.
-    params: {temperature: 0, max_tokens: 800}
+    params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
     checks:
       - purebasic_compile: true
       - regex: '(?i)ReadFile\('
@@ -54,7 +54,7 @@ tests:
       Debug *ptr\i
 
       Nenne in einem Satz die Ursache und gib die korrigierte Version als Code.
-    params: {temperature: 0, max_tokens: 600}
+    params: {temperature: 0, max_tokens: 1600}
     checks:
       - purebasic_compile: true
       - contains: '(?i)(freememory|use after free|nach dem freigeben|freigegeben)'
@@ -62,7 +62,8 @@ tests:
   - id: pb-api-knowledge
     weight: 0.5
     prompt: |
-      Wie öffnet man in PureBasic 6.41 ein Fenster mit Titel "Test" und den Maßen 800x600?
+      Wie öffnet man in PureBasic 6.41 ein Fenster mit Titel "Test", den Maßen 800x600
+      und einem Systemmenü mit Schließen-Knopf?
       Antworte mit genau zwei Codezeilen, keine Erklärung.
     params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:

@@ -7,7 +7,7 @@ tests:
     prompt: "Wie viele Bundesländer hat Deutschland? Antworte in einem Satz."
     params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
-      - contains: '\b16\b'
+      - contains: '(?i)(\b16\b|sechzehn)'
       - max_sentences: 1
 
   - id: multiplication-exact

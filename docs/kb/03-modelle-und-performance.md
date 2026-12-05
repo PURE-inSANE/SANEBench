@@ -32,7 +32,7 @@ Zusatzdateien: `mmproj-F16/BF16` 0,9 GB (Bild/Video), `MTP` 2,0 GB, `engram` 89,
 **Entscheidung:** Q4_K_M statt K_XL – 2 GB mehr Plattenspeicher/Page-Cache für lange
 Agent-Kontexte sind mehr wert als ~1–3 % Benchmark. K_S spart nur 1 GB und kostet Qualität.
 
-## Gemessene Performance (UD-Q4_K_M, UD-Q4_K_M, llama.cpp b12966)
+## Gemessene Performance (Qwen4-35B-A3B, UD-Q4_K_M, llama.cpp b12966)
 
 | Konfiguration | Kontext | tok/s | GPU-Gewichte | Resident |
 |---|---:|---:|---:|---:|

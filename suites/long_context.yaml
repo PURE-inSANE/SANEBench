@@ -12,7 +12,7 @@ tests:
       position: 0.05
       needle: MAGIC-7391
       question: "Welcher Code steht im Text? Antworte nur mit dem Code."
-    params: {temperature: 0, max_tokens: 160, reasoning_effort: none}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - contains: 'MAGIC-7391'
       - max_words: 10
@@ -25,7 +25,7 @@ tests:
       position: 0.5
       needle: MAGIC-7391
       question: "Welcher Code steht im Text? Antworte nur mit dem Code."
-    params: {temperature: 0, max_tokens: 40}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - contains: 'MAGIC-7391'
 
@@ -37,7 +37,7 @@ tests:
       position: 0.95
       needle: MAGIC-7391
       question: "Welcher Code steht im Text? Antworte nur mit dem Code."
-    params: {temperature: 0, max_tokens: 40}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - contains: 'MAGIC-7391'
 
@@ -49,7 +49,7 @@ tests:
       position: 0.6
       needle: ZEBRA-4417
       question: "Welcher Code steht im Text? Antworte nur mit dem Code."
-    params: {temperature: 0, max_tokens: 40}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - contains: 'ZEBRA-4417'
 
@@ -63,6 +63,6 @@ tests:
       question: >
         Im Text steht KEIN Code. Wenn kein Code vorhanden ist, antworte exakt mit "KEIN CODE".
         Andernfalls mit dem Code.
-    params: {temperature: 0, max_tokens: 40}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - contains: '(?i)(KEIN CODE|MAGIC-7391)'
