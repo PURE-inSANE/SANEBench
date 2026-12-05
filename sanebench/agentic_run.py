@@ -232,8 +232,12 @@ def write_agent_file(run_dir: Path | str, base_agent: str = "voxel-orchestrator"
     name = run_path.name
     resource = f"agentic_runs/{name}/**"
     stored = payload.get("permissions") or []
-    if stored and isinstance(stored[0], dict) and stored[0].get("resource"):
-        resource = str(stored[0]["resource"])
+    resource = f"agentic_runs/{name}/**"
+    for rule in stored:
+        if (isinstance(rule, dict) and rule.get("effect") == "allow"
+                and rule.get("resource") not in (None, "*")):
+            resource = str(rule["resource"])
+            break
 
     base_dir = Path(agents_dir) if agents_dir is not None else (
         config.HOME / ".config" / "opencode" / "agents")
