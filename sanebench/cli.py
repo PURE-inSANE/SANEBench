@@ -140,6 +140,42 @@ def cmd_replay(args) -> int:
     return 0
 
 
+def cmd_autotune(args) -> int:
+    from . import autotune
+
+    studio = Studio()
+    try:
+        status = studio.status()
+    except StudioError as exc:
+        print(f"Studio nicht erreichbar: {exc}")
+        return 1
+    model = args.model or status.get("active_model")
+    if not model:
+        print("Kein Modell aktiv – bitte zuerst laden.")
+        return 1
+
+    if args.dry_run:
+        print(f"Autotune-Plan für {model} (key={autotune.cache_key(status)}):")
+        for cand in autotune.build_candidates(status, quick=args.quick):
+            print(f"  {cand['name']:<14} mode={cand['gpu_memory_mode']:<6} "
+                  f"gpu_layers={cand['gpu_layers']:<3} n_cpu_moe={cand['n_cpu_moe']:<3} "
+                  f"ctx={cand['context']}")
+        print("(Dry-Run: nichts geladen, nichts gemessen)")
+        return 0
+
+    entry = autotune.tune(model=model, quick=args.quick, force=args.force)
+    best = entry.get("best") or {}
+    if best:
+        print(f"Best: {best['name']} – {best['decode_tps']} tok/s, "
+              f"resident {best['resident_mib']/1024:.1f} GB")
+        print(f"  mode={best['gpu_memory_mode']}, n_cpu_moe={best['n_cpu_moe']}, "
+              f"ctx={best['context']}, load_mode={best['load_mode']}")
+        print(f"  zum Übernehmen: sanebench load --profile <profil> mit diesen Werten")
+    else:
+        print("Kein Kandidat bestand die RAM-Grenze – siehe results/autotune.json")
+    return 0
+
+
 def cmd_report(args) -> int:
     if args.compare:
         print(report.compare(args.compare))
@@ -178,6 +214,13 @@ def main(argv=None) -> int:
     sp.add_argument("--repeat", type=int, default=1, help="Versuche je Test für pass^k (Default 1)")
     sp.add_argument("--max-tokens", type=int, help="max_tokens für alle Tests überschreiben")
     sp.set_defaults(func=cmd_run)
+
+    sp = sub.add_parser("autotune", help="Beste Ladekonfiguration messen (gecacht)")
+    sp.add_argument("--model", help="Modell-ID (Default: aktives Modell)")
+    sp.add_argument("--quick", action="store_true", help="nur auto und 'alle MoE auf CPU'")
+    sp.add_argument("--force", action="store_true", help="Cache ignorieren")
+    sp.add_argument("--dry-run", action="store_true", help="nur Kandidaten anzeigen")
+    sp.set_defaults(func=cmd_autotune)
 
     sp = sub.add_parser("replay", help="Gespeicherte Antworten offline neu bewerten")
     sp.add_argument("--run", default="latest")

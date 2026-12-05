@@ -31,7 +31,7 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 | PB-MCP-A/B-Vergleich | konzipiert, nicht implementiert |
 | Store/SQLite, `pass^k`, Wilson-CI, Manifest, `replay` | **fertig** (Paket 1) |
 | Executor (compile/run/assert, Loop, guided/unguided) | **fertig** (Paket 2, visuelle Tests offen) |
-| Autotune + Dauerprognose | geplant (Paket 3) |
+| Autotune (Kandidaten, Cache, Dry-Run) | **fertig** (Paket 3; Dauerprognose folgt) |
 | GUI Stufe 1 (Run + Ergebnisse) | geplant (Paket 5) |
 | Agenten-Modus (`AGENTS.md`, Skill, `agent`) | geplant (Paket 9, siehe `docs/kb/12-agenten-modus.md`) |
 | Soft-Judge (`--judge local/cloud`) | geplant (Paket 10) |
