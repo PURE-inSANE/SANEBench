@@ -55,5 +55,39 @@ Konsequenz: Budget pro Aufgabentyp reichlich bemessen (Kurzformat 300–640, Cod
 
 ## ADR-010: Kontext-Tests generieren Prompts zur Laufzeit
 **2026-12-05** · `generate: {type: needle, tokens, position}` erzeugt Prompts definierter Länge
-(ca. 1,33 Wörter/Token) mit Nadel an steuerbarer Position. Damit ist derselbe Test bei 8k/16k/32k
-und in jeder Modellkonfiguration lauffähig, ohne 100-kB-Testdateien zu versionieren.
+(ca. 0,65 Wörter/Token bei deutschen Texten) mit Nadel an steuerbarer Position. Damit ist derselbe
+Test bei 8k/16k/32k und in jeder Modellkonfiguration lauffähig, ohne 100-kB-Testdateien zu versionieren.
+
+## ADR-011: Trust über drei getrennte Achsen
+**2026-12-05** · `publisher_tier` (community/trusted/editorial), `featured` (redaktionell) und
+`data_status` (self_reported/reproduced/audited) sind unabhängig. Begründung: Ein empfohlener
+Publisher (YouTuber) ist nicht automatisch auditiert; ein auditierter Lauf ist keine Empfehlung.
+Verworfen: ein einzelnes „verified"-Flag (vermischt Reputation, Beweis und Kuratierung).
+`trusted` schaltet nur das Plausibilitäts-Gate ab – nie Schema, Hashes oder Manifestpflichten.
+
+## ADR-012: Plausibilität aus der gemeldeten Config, nie aus der Modellgröße
+**2026-12-05** · Modelle dürfen größer als VRAM+RAM sein (mmap + Offload von SSD). Ein Flag entsteht
+nur bei mindestens 2 von 3 Signalen (Band-Ausreißer, unplausibles TTFT/Decode-Verhältnis,
+Prefill > Decode), und die erwartete Obergrenze wird aus `gpu_weights_mib`, `host_weights_mib`,
+`load_mode`, `n_cpu_moe` und Kontext abgeleitet. Verworfen: Größen-Check als Ausschlusskriterium.
+
+## ADR-013: Kein Holdout – Offenheit vor Kontaminationsschutz
+**2026-12-05** · Die Suite soll von jedem lokal ladbar und reproduzierbar sein; ein privater
+Item-Vorrat würde Reproduktion durch Dritte unmöglich machen. Schutz stattdessen über
+**Item-Familien** (gleiche Fähigkeit, andere Oberfläche) und strikte Suite-Versionierung.
+Verworfen: 20 % private Items. Konsequenz: `generalization_gap` als Kennzahl entfällt.
+
+## ADR-014: Reproduktion statt Moderation
+**2026-12-05** · Vertrauen entsteht durch `ai_testsuite verify` (Integritätsprüfung offline,
+Ausführungsprüfung mit Toleranzen) und zwei unabhängige Bestätigungen. Menschen greifen nur bei
+Beschwerde oder Audit ein. Verworfen: Redaktions-Warteschlange für jede Einreichung (skaliert nicht).
+
+## ADR-015: Automatik markiert, löscht nicht
+**2026-12-05** · Meldungen und Plausibilitätsregeln setzen Badges (`under_review`, `flagged`) und
+quarantänisieren Links – Inhalte bleiben abrufbar. Einzige Sofortmaßnahme mit Außenwirkung ist die
+Link-Quarantäne (`dangerous_link`). Verworfen: automatisches Löschen oder Ausblenden ganzer Accounts.
+
+## ADR-016: Visuelle Wahrheit ist die Spezifikation
+**2026-12-05** · 2D/3D-Tests prüfen gegen `spec.json` (Probes, Bounding-Box, Flächenanteil) und
+nutzen das Goldbild nur als zweite Meinung (SSIM). Begründung: DPI, Fonts, AA, Ogre-Version und OS
+machen Pixelgleichheit unhaltbar. Text in visuellen Tests wird vermieden.

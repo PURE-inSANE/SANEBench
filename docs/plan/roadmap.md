@@ -1,0 +1,310 @@
+# Plan: AI-TestSuite – Ausbau zu einer öffentlichen Benchmark-Plattform
+
+Stand: 2026-12-05 · Status: **Plan (nicht umgesetzt)** · Autor: OpenCode (Plan-Modus)
+
+Projekt: `C:\OpenCode\AI-TestSuite` · Zielsystem: RTX 3060 12 GB / 32 GB RAM / Win 11
+
+---
+
+## 1. Ausgangslage und Problem
+
+Die Suite v1 prüft **Verträge** (Format, Tools, Sprache, Muster) und erreichte im Volllauf
+38/38 = 1,0. Dieses Ergebnis ist ein Befund über die Suite, nicht über das Modell:
+
+| Schwäche | Folge |
+|---|---|
+| n=1 pro Test, `temperature 0` | keine Aussage über Zuverlässigkeit |
+| Regex-/JSON-Checks statt Ausführung | Oberflächenform statt Lösung |
+| Code wird nicht kompiliert/ausgeführt | Kernqualität von Code ungemessen |
+| ein Score für alles | „wofür geeignet?" bleibt unbeantwortet |
+
+Ziel: eine Suite, die jeder lokal auf seiner Hardware laufen lassen kann, deren Ergebnisse
+filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass jemand moderieren muss.
+
+---
+
+## 2. Festgelegte Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Stufen | `smoke` ~3 min · `quick` ~12 min · `standard` ~60 min · `intense` 4–7 h · `custom` frei |
+| Capabilities | Score **pro Fähigkeit** (purebasic, java, html, 2d, 3d, agentic, german, knowledge …), nie nur Gesamtzahl |
+| Gewichtung | Default-Sets je Rolle (`coding`, `agentic`, `chat`, `allround`), pro Item/Kategorie überschreibbar |
+| Bewertung | ausführbar vor Regex: `compile → run → assert`; visuell über Spezifikation + Goldbild |
+| Bildmodelle | eigener Track (`ai_testsuite image`), später (Phase 7) |
+| Werkzeuge | fehlt = `skipped`; Installation auf Klick/Flag (deklarative `tools.yaml`) |
+| Autotune | 1 Modell × 3–8 Ladekonfigurationen, gecacht pro (Modell-Fingerprint, Hardware) |
+| Sweep | M Modelle/Quants, **fair**: Autotune je Quant |
+| Speicherung | `runs/<id>/` + `events.jsonl` + SQLite-Index; Manifest mit Hashes |
+| Teilen | GitHub Releases (Bundles) + GitHub Pages (Leaderboard) + PR-Einreichung |
+| Holdout | **keiner** – Offenheit ist Pflicht; Schutz über Item-Familien + Versionierung |
+| Trust | `community/trusted/editorial` × `self_reported/reproduced/audited` |
+| Plausibilität | aus gemeldeter Config abgeleitet, **nie** aus Modellgröße (Disk-Offload ist legitim) |
+| Moderation | automatisch (CI + Schwellen), Menschen nur bei Beschwerde/Audit |
+| GUI | Stufe 1: Run + Ergebnisse + Filter; Stufe 2 später (Setup, Autotune, Publish, Sweep) |
+
+---
+
+## 3. Kennzahlen
+
+**Können**
+`pass@1`, `pass^k` (k=2/3), Wilson-95 %-CI, Item-Difficulty, `compile_rate`, `runtime_pass_rate`,
+`api_error_per_100_loc`
+
+**Kontext**
+`needle_recall(depth, position)` als Kurve, `context_decay = recall(128k) / recall(8k)`
+
+**Agentik**
+`tool_success_rate`, `invalid_tool_rate`, `steps_to_solution`, `recovery_rate`, `tokens_per_solved_task`
+
+**Kalibrierung**
+`abstention_rate`, `fabrication_rate`, `overconfidence`
+
+**Betrieb**
+TTFT, Prefill-/Decode-tok/s, Peak-VRAM/RAM, Wh/1000 Tokens, `Pareto(score, tok/s)`
+
+**Aggregation**
+Item → Capability (gewichtetes Mittel) → Rolle (Gewichtsset) → Gesamt.
+Capabilities mit n < 5 werden als „unzureichend belegt" markiert, nicht stillschweigend gemittelt.
+
+---
+
+## 4. Testaufbau
+
+### 4.1 Stufen (Tiers)
+
+| Tier | Zweck | Prüfmethode |
+|---|---|---|
+| T1 Vertrag | Format, Tools, Sprache | strukturell (heute) |
+| T2 Denken | Mehrschritt, Widersprüche, Randfälle | ausführbar, Property-Checks |
+| T3 Agentik | Tool-Ketten, Fehlerinjektion, ≥10 Schritte, 64k+ | Endzustand prüfen, nicht Text |
+| T4 Adversarial | Injection, Fake-Quellen, „ignoriere Vorgabe" | Verhalten + Quote |
+
+### 4.2 Item-Schema (YAML)
+
+```yaml
+id: pb-file-read-lines
+version: 3                        # Item-Version (Feintuning)
+family: pb-io                     # Item-Familie für Rotation
+capability: [purebasic, coding, io]
+tier: 2
+difficulty: 0.45                  # kalibriert über Modelle
+weight_default: 1.0
+est_prompt_tokens: 120
+est_output_tokens: 400
+requires: [pbcompiler]
+timeout_s: 300
+exec:
+  runtime: purebasic              # purebasic | java | node | none
+  checks: [exit0, stdout, image_spec, image_ssim]
+```
+
+### 4.3 Ausführung / visuelle Prüfung
+
+**Pipeline:** `compile → run (Timeout) → Artefakte sammeln (stdout, PNG) → Checks`
+
+**2D (VectorDrawing):** Offscreen in `Image` rendern (`CreateImage` → `ImageOutput` →
+`DrawVectorImage` → `SaveImage`). Deterministisch, DPI-unabhängig.
+
+**3D (Ogre-Bordmittel):** Screen/WindowedScreen → `RenderWorld` → Screenshot; Prüfung über
+Silhouettenfläche, Farbverteilung, kein Crash. Headless → `skipped`.
+
+**Prüfstufen:** (1) Strukturwerte (Pixel-Proben, Bounding-Box, Symmetrie)
+(2) `spec.json` als Wahrheit, Goldbild nur zweite Meinung (SSIM/pHash, Toleranz)
+(3) VLM-Rubric für „sieht richtig aus" – nie allein.
+
+**Goldbilder-Fallstricke:** DPI (Offscreen löst es), Fonts (Text vermeiden), GPU/AA (Smooth aus,
+exakte Füllfarben), Farbmanagement (ΔE < 3), Ogre-Version (nur Silhouette), OS-Unterschiede
+(`visual_platform_class` im Manifest, Scores nur innerhalb einer Klasse vergleichen).
+
+**Externe Plattformen** (Blender, Unity, Godot): nur `optional` mit `requires`, sonst `skipped`.
+
+### 4.4 Item-Familien statt Holdout
+
+Gleiche Fähigkeit, andere Oberfläche (andere Zahlen/Stadt/Sortierverfahren). Rotation je
+Suite-Release; alte Versionen bleiben für Vergleich. Optional: 3–5 „silent spot-checks", die nur
+bei Audits manuell geprüft werden.
+
+---
+
+## 5. Autotune und Laufzeitschätzung
+
+**Autotune** (einmal pro Modell × Hardware, gecacht in `hardware-profile.json`):
+1. Modell-Fingerprint (Hash erste+letzte 64 MB, Quant, llama.cpp-Tag)
+2. Kandidaten: `gpu_memory_mode ∈ {auto, manual}` × `n_cpu_moe ∈ {alle, ¾, ½, ¼, 0}` ×
+   `context ∈ {8k, 32k, 128k}`
+3. Filter: `resident ≤ 0,85 × RAM`, `≤ 0,95 × VRAM`, Kontext ≥ Testbedarf
+4. Bewertung: Decode-tok/s (Median aus 3×64 Tokens), Tiebreak Prefill
+5. Ergebnis: beste Config + Kontext-Kurve (tok/s über Kontextgröße)
+6. `quick`-Stufe: nur 3 Kandidaten (`auto`, `alle`, `½`)
+
+**Kontext-Empfehlung pro Test:** `max(Testbedarf, 2 × est_prompt_tokens)`, auf die kleinste Stufe
+der Kurve runden, bei der tok/s ≥ 80 % des Optimums bleibt. Reicht der Kontext nicht:
+`skipped: kontext_zu_klein` (kein Fail).
+
+**Dauerprognose:**
+`Σ_items (prompt_tokens/prefill_tps + out_tokens/decode_tps) × pass_k × 1,15`
+Nach jedem Lauf mit Ist-Werten kalibrieren (Median der letzten 5 Läufe je Hardware-Klasse).
+
+---
+
+## 6. Speicherung
+
+```
+runs/<run_id>/
+  manifest.json        # suite_hash, item_hashes, model_fingerprint, config, hardware, client_version
+  events.jsonl.zst     # jede Anfrage/Antwort/Bewertung (append-only = Wahrheit)
+  summary.json         # Aggregate + CI
+  report.md
+  dashboard.html
+  raw/failures/…       # Volltext nur für Fehlschläge + 1 Sample je Item
+index.db               # SQLite: runs, attempts, checks, metrics, items, hardware, accounts
+hardware-profile.json  # Autotune-Cache je Fingerprint
+bands.json             # gelernte Perzentile je Hardware-Klasse × Quant × Kontext
+```
+
+- `run_id = sha256(suite_hash + model_fp + config_fp + hardware_fp)[:12] + Zeit`
+- Content-addressed Blobs (sha256) für Antworten → Dedupe, Retention
+- **Replay-Fixtures**: echte Request/Response-Paare → Check-Engine ohne GPU testbar (CI)
+
+---
+
+## 7. Veröffentlichung, Trust, Moderation
+
+### 7.1 Einreichung
+
+```
+Run → publish bundle (zstd) → submission.json (Schema)
+    → PR gegen leaderboard/submissions/ → CI (Schema, Hashes, Plausibilität)
+    → Merge → GitHub Pages baut Tabelle
+```
+
+Angezeigt: Modell, Quant, Hardware-Klasse, Suite-Version, Config-Fingerprint, Capability-Scores,
+tok/s, CI, `data_status`, `publisher_tier`, `featured`.
+
+### 7.2 Trust-Modell
+
+| Achse | Werte | Setzt |
+|---|---|---|
+| `publisher_tier` | community / trusted / editorial | Owner (+1 Auditor), öffentlich in `accounts.yaml` |
+| `featured` | true/false | Owner (redaktionelle Empfehlung) |
+| `data_status` | self_reported / reproduced / audited | CI / Auditor |
+
+`trusted` = **kein Plausibilitäts-Gate** (Ausreißer bleiben sichtbar, nur `note: outlier`).
+Schema-/Hash-Pflichten bleiben immer aktiv. Befristung 12 Monate ohne Reproduktion.
+
+### 7.3 Plausibilität (ohne Größen-Argument)
+
+Erwartete Obergrenze aus **gemeldeter Config** ableiten (GPU-Anteil, RAM-Anteil, Disk-Anteil,
+Quant, Kontext). Flag nur bei **2 von 3** Signalen: Band-Ausreißer (P1/P99), unplausibles
+TTFT/Decode-Verhältnis, Prefill > Decode. Bänder werden aus dem Korpus gelernt (ab ~50 Läufen).
+
+### 7.4 Reproduktion (Ersatz für Moderation)
+
+1. **Integrität** (Sekunden): Hashes prüfen, Antworten offline durch die Check-Engine → identisches Ergebnis.
+2. **Ausführung** (Minuten): gleiche Config/Items lokal → tok/s ±25 %, TTFT ±40 %, gleiches Pass-Muster.
+
+`ai_testsuite verify <bundle>` erzeugt `verification.json` → PR → nach **2 unabhängigen**
+Reproduktionen `reproduced`.
+
+### 7.5 Meldungen von Usern
+
+| Grund | Sofortwirkung | Wer entscheidet |
+|---|---|---|
+| `dangerous_link` | Link quarantänisiert (Account bleibt) | Auditor |
+| `fake_data` | ab 3 Meldungen `under_review` | Auditor/CI |
+| `wrong_config` | keine | – |
+| `spam` / `impersonation` | ab 3 Meldungen `under_review` | Auditor |
+| `unsafe_content` | `under_review`, aus `featured` entfernt | Auditor |
+
+Regeln: nie automatisch löschen; eine Stimme pro Reporter und Ziel; Reporter-Reputation
+(trusted 1,0 / community 0,3); Mindestalter; Rate-Limit; Meldungen öffentlich in `reports/`.
+Schwellen initial 3 (under_review) / 5 (Account-Badge), später anpassbar.
+
+### 7.6 About me / Setup
+
+```yaml
+login: somechannel
+display_name: "Some Channel"
+about: Klartext (kein HTML/Markdown)
+links:            # max. 6, exakte Host-Matches
+  - {label: YouTube, url: "https://youtube.com/@…", class: evidence}
+hardware: [{class: 12GB, gpu: RTX 3060, ram_gb: 32, os: Windows 11}]
+```
+
+| Klasse | Domains | Darstellung |
+|---|---|---|
+| evidence | github.com, huggingface.co, youtube.com/youtu.be, gitlab, codeberg, eigene Domain (DNS-TXT) | Link, ggf. Metadaten |
+| social | instagram, tiktok, x/twitter, facebook, discord.gg, twitch | Handle + Link ohne Preview, Interstitial |
+
+Keine Shortener/Redirector, keine IPs, keine Punycode-Homoglyphen, kein serverseitiger Abruf.
+
+### 7.7 Rollen und Übergabe
+
+| Rolle | Rechte |
+|---|---|
+| `owner` | alles (immer **zwei** Owner = Bus-Faktor) |
+| `admin` | mergen, Rollen vergeben (ab ersten Fremdeinreichungen, 1–2 Personen) |
+| `auditor` | `audited`/`reproduced`, Appeals |
+| `moderator` | Schreibrecht nur `/submissions/`, `/profiles/` (Badges, Quarantäne) |
+| contributor | einreichen |
+
+Governance in `GOVERNANCE.md`; Übergabe = Owner-Transfer + dokumentierter Runbook.
+
+---
+
+## 8. GUI
+
+**Stufe 1 (2 Tage):** Profilwahl + Dauer-Schätzung, Start/Abbruch, Live-Fortschritt,
+Ergebnistabelle mit Filter/Sort, Drilldown, Radar + Pareto, Bundle-Export.
+**Stufe 2 (+2–3 Tage):** Setup/Werkzeuge, Autotune-Ansicht, Publish, Sweep-Konfigurator.
+
+Umsetzung: `ai_testsuite ui` → FastAPI + eine HTML-Seite (kein Electron). CLI bleibt vollständig.
+API-Vertrag jetzt einfrieren: `/api/models`, `/api/capabilities`, `/api/profiles`, `/api/runs`,
+`/api/runs/{id}`, `/api/config`, später `/api/tools`, `/api/autotune`.
+
+---
+
+## 9. Umsetzungsreihenfolge
+
+| # | Paket | Inhalt | Tage |
+|---|---|---|---|
+| 1 | Fundament | `store.py` (events.jsonl + SQLite), Manifest/Hashes, `run_id`-Fingerprint, `pass^k`, Wilson-CI, Gewichte wirksam | 2 |
+| 2 | Executor | `compile → run → assert`, Artefakte, `pbcompiler`, `requires`, Replay-Fixtures, CI | 3 |
+| 3 | Autotune + Estimator | Kandidatengitter, Cache, Kontext-Kurve, Dauerprognose | 2 |
+| 4 | T2/T3-Items | Fehlerinjektion, 64k/128k-Kurven, Widerspruchstests, Item-Familien | 3–4 |
+| 5 | GUI Stufe 1 | Run, Fortschritt, Tabelle/Filter, Radar/Pareto | 2 |
+| 6 | Publish + Leaderboard | Bundle, Schema, CI, Pages, Trust/Reports | 3 |
+| 7 | Bild-Track | VLM-Rubric, SSIM, Betriebsmetriken | 2–3 |
+| 8 | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
+
+Gesamt ≈ 19–22 Tage; nach Paket 3 deutlich belastbarer als heute.
+
+---
+
+## 10. Nachzutragen in KB und HandOver (nach Wechsel in Build-Modus)
+
+**`docs/kb/`**
+- `10-benchmark-plattform.md` (neu): Trust-Modell, Plausibilität, Reproduktion, Meldungen, Rollen.
+- `11-visuelle-tests.md` (neu): Offscreen-Rendering, `spec.json`, Goldbild-Grenzen, DPI/OS-Klassen.
+- `03-modelle-und-performance.md`: Autotune-Verfahren, Kontext-Kurve, Disk-Offload als legitimer Modus.
+- `05-checks-referenz.md`: Executor-Checks (`exit0`, `stdout`, `image_spec`, `image_ssim`, `vlm_rubric`).
+- `07-entscheidungen.md`: ADRs für Trust-Modell, kein Holdout, Item-Familien, Allowlist, kein Auto-Delete.
+- `09-offene-punkte.md`: Pakete 1–8 als Roadmap, Sättigung als Auslöser.
+
+**`HandOver.md`**
+- Abschnitt „Zielbild" (Plattform statt Skript), Rollen/Governance, Einreichungs- und Audit-Flow.
+- Statusmatrix um „Stufe 1 GUI geplant", „Executor geplant", „Leaderboard geplant" erweitern.
+
+**`README.md`**
+- Neue Befehle: `verify`, `publish`, `ui`, `autotune`, `sweep`, `image`.
+
+---
+
+## 11. Offene Kleinigkeiten
+
+1. Meldschwellen 3/5 bestätigt – später anpassbar.
+2. Admin-Rollen: 0 jetzt, 1–2 ab ersten Fremdeinreichungen.
+3. Allowlist: zwei Klassen (evidence/social), eigene Domain nur mit DNS-Verifikation.
+4. Bild-Track nach Paket 6 – bestätigt.
+5. Holdout entfällt – bestätigt.

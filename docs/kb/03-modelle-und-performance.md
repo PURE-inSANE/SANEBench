@@ -74,3 +74,26 @@ Verlässlich ist `active_model` aus `/api/inference/status`.
 | 20–30B dicht, 4-bit | Teil-Offload; 3–6 tok/s, Kontext klein halten |
 | 35B MoE (3B aktiv) | `n_cpu_moe` = Anzahl MoE-Layer, Kontext 128k problemlos (~10–45 tok/s) |
 | ≥ 70B | nur mit 2-bit und Geduld; für Agenten unbrauchbar |
+
+## Autotune statt Faustregeln
+
+Die Tabelle oben ist eine Heuristik für den ersten Versuch. Für belastbare Werte gibt es
+`autotune` (geplant, siehe `docs/plan/roadmap.md`):
+
+1. Kandidaten: `gpu_memory_mode ∈ {auto, manual}` × `n_cpu_moe ∈ {alle, ¾, ½, ¼, 0}` ×
+   `context ∈ {8k, 32k, 128k}`
+2. Filter: `resident ≤ 0,85 × RAM`, Peak ≤ 0,95 × VRAM, Kontext ≥ Testbedarf
+3. Bewertung: Decode-tok/s (Median aus 3×64 Tokens), Tiebreak Prefill-tok/s
+4. Ergebnis: beste Config, gecacht in `hardware-profile.json` je (Modell-Fingerprint, Hardware)
+5. Zusätzlich die **Kontext-Kurve** (tok/s über Kontextgröße) → Grundlage der Kontextempfehlung:
+   kleinste Stufe, bei der tok/s ≥ 80 % des Optimums bleibt
+
+Warum das nötig ist, zeigt die Messtabelle: `auto` (6,7 tok/s) und `n_cpu_moe=41` (10,5 tok/s) sind
+dasselbe Modell auf derselben Karte.
+
+## Disk-Offload ist ein legitimer Betriebsmodus
+
+Modelle dürfen größer als VRAM + RAM sein: `mmap` mit Layer-/Experten-Offload liest Gewichte von
+SSD. Das ist langsam, aber gültig. **Keine Plausibilitätsregel darf allein aus der Modellgröße
+ein Urteil ableiten** – geprüft wird gegen die gemeldete Konfiguration (GPU-Anteil, Host-Anteil,
+Disk-Anteil), siehe `10-benchmark-plattform.md`.

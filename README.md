@@ -43,9 +43,13 @@ suites/            Testdefinitionen (YAML, deklarativ)
 profiles.yaml      Ladeprofile (Offload-/Kontext-Parameter) und Profil-Sets
 docs/              API-Notizen, Methodik
 docs/kb/           Wissensdatenbank (Einstieg: docs/kb/README.md)
+docs/plan/         Ausbauplan (roadmap.md)
 scripts/           Startskripte für Unsloth Studio + Qwen4
 results/           Messläufe (nicht versioniert)
 ```
+
+Geplante Befehle (noch nicht implementiert): `autotune`, `sweep`, `verify`, `publish`, `ui`, `image`.
+Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 
 Übergabe und Projektstatus: **[HandOver.md](HandOver.md)**
 

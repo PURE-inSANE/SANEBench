@@ -61,6 +61,19 @@ Schema-Bibliothek als Abhängigkeit.
 |---|---|---|
 | `purebasic_compile` | `pbcompiler.exe` (ENV `PBCOMPILER` oder Standardpfade) | `skipped`, zählt nicht in den Score |
 
+## Geplante Executor-Checks (`exec`-Block, siehe `docs/plan/roadmap.md`)
+
+| Check | Bedeutung |
+|---|---|
+| `exit0` | Prozess endet mit Code 0 innerhalb des Timeouts |
+| `stdout` | Regex/Substring in der Konsolenausgabe |
+| `image_spec` | Render-Artefakt erfüllt `spec.json` (Probes, Bounding-Box, Flächenanteil) |
+| `image_ssim` | SSIM ≥ Schwelle gegen das versionierte Goldbild |
+| `vlm_rubric` | VLM beantwortet Rubric-Fragen zum Artefakt (nur als Zusatzurteil) |
+
+Grundsatz: **ausführbar vor Regex** – ein Test, der kompiliert und läuft, ist stärker als ein
+Mustervergleich. Details: `11-visuelle-tests.md`.
+
 ## Fallstricke
 
 1. **`not_contains` ist case-insensitive.** `not_contains: 'Paris'` schlägt auch bei korrektem

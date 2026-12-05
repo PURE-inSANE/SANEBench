@@ -2,6 +2,12 @@
 
 Stand 2026-12-05 · priorisiert
 
+Vollständiger Ausbauplan (Plattform, Trust, Executor, GUI): **[../plan/roadmap.md](../plan/roadmap.md)**
+
+Kurzfassung der Pakete: 1 Fundament (Store/SQLite, `pass^k`, CI) · 2 Executor (compile/run/assert,
+`pbcompiler`) · 3 Autotune + Dauerprognose · 4 T2/T3-Items · 5 GUI Stufe 1 · 6 Publish + Leaderboard
+· 7 Bild-Track · 8 GUI Stufe 2.
+
 ## Blockierend für aussagekräftige Ergebnisse
 
 1. **Suite-Sättigung: 38/38 = 1,0.** Der Volllauf `20261205-024931` besteht alle Tests. Das ist

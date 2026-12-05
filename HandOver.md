@@ -12,6 +12,11 @@ Halluzination und Performance.
 Erster Nutznießer ist das Modell **`unsloth/Qwen4-35B-A3B-GGUF` (UD-Q4_K_M)**, das auf diesem
 Rechner optimiert läuft. Die Suite ist aber modellagnostisch.
 
+**Zielbild (beschlossen 2026-12-05):** öffentliche Benchmark-Plattform – jeder läuft die Suite lokal,
+Ergebnisse sind filter-/sortierbar und ohne Redaktion vergleichbar (GitHub Pages + Reproduktion statt
+Moderation). Details und Umsetzungsreihenfolge: [`docs/plan/roadmap.md`](docs/plan/roadmap.md),
+Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plattform.md).
+
 ## 2. Aktueller Stand
 
 | Bereich | Status |
@@ -24,6 +29,12 @@ Rechner optimiert läuft. Die Suite ist aber modellagnostisch.
 | Ladeprofile + Startskript + Autostart | fertig |
 | PureBasic-Compile-Checks | **inaktiv** (kein `pbcompiler` installiert) |
 | PB-MCP-A/B-Vergleich | konzipiert, nicht implementiert |
+| Store/SQLite, `pass^k`, CI | geplant (Roadmap Paket 1) |
+| Executor (compile/run/assert, 2D/3D) | geplant (Paket 2, siehe `docs/kb/11-visuelle-tests.md`) |
+| Autotune + Dauerprognose | geplant (Paket 3) |
+| GUI Stufe 1 (Run + Ergebnisse) | geplant (Paket 5) |
+| Publish + Leaderboard | geplant (Paket 6, siehe `docs/kb/10-benchmark-plattform.md`) |
+| Bild-Track (Diffusion) | geplant (Paket 7) |
 
 ### Letzter Volllauf: `20261205-024931` – **38/38, Score 1,0**
 
@@ -117,15 +128,18 @@ Details: `docs/kb/02-unsloth-studio-api.md`, `docs/kb/07-entscheidungen.md`.
 
 ## 7. Nächste Schritte (priorisiert)
 
-1. **PureBasic 6.41 installieren** (oder `%PBCOMPILER%` setzen), dann
-   `run --categories coding --test pb-console-hello` – erwartet neue, harte Daten.
-2. **Volllauf abschließen** (`--profile full`) und Report archivieren.
-3. **PB-MCP-A/B** implementieren: `mcp: [server-ids]` pro Test, Chat-Parameter in
-   `Studio.chat`, Auswertung „mit/ohne Werkzeuge".
-4. **`weight` in der Aggregation wirken lassen** und Durchsatzmessung auf Median über 3 Läufe
-   mit ≥128 Tokens umstellen.
-5. **Weitere Modelle** durch die Suite schicken (`Qwen3.6-35B-A3B`, `Inkling-2-Mini`) –
-   Vergleichsreport via `report --compare`.
+Vollständig in [`docs/plan/roadmap.md`](docs/plan/roadmap.md). Kurzfassung:
+
+1. **Fundament** – `store.py` (events.jsonl + SQLite), Manifest/Hashes, `run_id`-Fingerprint,
+   `pass^k`, Wilson-CI, Gewichte wirksam.
+2. **Executor** – `compile → run → assert`, Artefakte, `pbcompiler`, Replay-Fixtures für CI.
+3. **Autotune + Estimator** – Kandidatengitter, Kontext-Kurve, Dauerprognose.
+4. **T2/T3-Items** – Fehlerinjektion, 64k/128k, Widerspruchstests, Item-Familien.
+5. **GUI Stufe 1**, dann **Publish/Leaderboard**, **Bild-Track**, **GUI Stufe 2**.
+
+Sofortmaßnahmen unabhängig davon:
+- **PureBasic 6.41 installieren** (oder `%PBCOMPILER%` setzen) → Compile-Checks werden aktiv.
+- Weitere Modelle/Quants durch die Suite schicken (`Qwen3.6-35B-A3B`, `Inkling-2-Mini`).
 
 ## 8. Fallstricke beim Übernehmen
 
@@ -149,3 +163,5 @@ Details: `docs/kb/02-unsloth-studio-api.md`, `docs/kb/07-entscheidungen.md`.
 | 2026-12-05 | Projekt angelegt: Client, 7 Kategorien, Runner, Reports, Dashboard, Unit-Tests |
 | 2026-12-05 | Fixes nach Lauf 1: Tool-Format-Normalisierung, Reasoning-Akkumulation, `reasoning_effort`-Werte |
 | 2026-12-05 | Wissensdatenbank (01–09) und dieses Handover erstellt |
+| 2026-12-05 | Volllauf 38/38 dokumentiert, Sättigung als Befund |
+| 2026-12-05 | Plattform-Plan beschlossen: Trust/Reproduktion, Executor, Autotune, GUI, Leaderboard (`docs/plan/roadmap.md`, KB 10–11) |
