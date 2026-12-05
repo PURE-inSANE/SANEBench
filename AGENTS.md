@@ -38,6 +38,8 @@ Vor jedem Lauf: `sanebench estimate` für die Dauer. Vor `publish`: `sanebench v
   `~/.config/opencode/opencode.jsonc` `experimental.subagent_depth` auf mindestens 3 setzen
   (Default 1 blockiert Worker) und OpenCode neu starten. Details:
   `docs/kb/12-agenten-modus.md` §7. Der Runner-Agentic-Test ist davon nicht betroffen.
+- **Worker sequenziell:** Bei lokalem Modell nie mehrere Worker gleichzeitig starten –
+  `parallel_slots` bleibt 1, sonst Timeouts; Slots nicht erhöhen (KV-Cache pro Slot).
 
 ## Befehle
 

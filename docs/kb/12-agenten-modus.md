@@ -135,3 +135,22 @@ Konfiguration in `~/.config/opencode/opencode.jsonc` (oberste Ebene):
 Die Tiefe wird **vor** jedem Test angepasst, der Delegation benötigt – nicht erst, wenn die
 Fehlermeldung erscheint. Nach dem Test wieder auf den Alltagswert zurückstellen, wenn der
 Test nicht dauerhaft verschachtelt arbeiten soll.
+
+### Parallelität und Speicher
+
+Mehrere Worker **gleichzeitig** sind bei lokalen Modellen keine gute Idee:
+
+- Das Modell liegt genau einmal im Speicher (`resident_mib` ca. 7 GB bei Qwen4 35B A3B,
+  UD-Q4_K_M). Parallele Subagenten laden es **nicht** erneut.
+- Sie erzeugen aber mehrere gleichzeitige Chat-Anfragen. Das Studio meldet aktuell
+  `parallel_slots: 1` (angefragt waren 4) – Anfragen werden also serialisiert. Ein
+  gleichzeitig gestarteter Worker wartet, bis der erste fertig ist, und läuft dabei leicht
+  in ein Timeout.
+- Würde man die Slots erhöhen, wächst der KV-Cache **pro Slot**; bei 131 072 Kontext kann
+  das den VRAM sprengen. Für Agentic-Tests gilt deshalb: `parallel_slots` nicht erhöhen,
+  besser Kontext (z. B. 32k) und Worker-Zahl klein halten.
+- Der Orchestrator startet Worker **sequenziell**: einen starten, Ergebnis abwarten, dann
+  den nächsten. So bleiben Speicher, Latenz und Fehlerbild beherrschbar.
+
+Im Runner (`agentic.py`) sind die Worker-Aufrufe ohnehin sequenziell – dort entsteht das
+Problem nicht.
