@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import backends, config, i18n, report, runner
+from . import backends, config, i18n, parity, report, runner
 from .i18n import t
 from .studio import Studio, StudioError
 
@@ -71,16 +71,27 @@ def cmd_backends(args) -> int:
 
 
 def cmd_parity(args) -> int:
-    """Alias auf den Report-Vergleich; Backend-Parität nur bei identischem Modell."""
+    """Vergleicht zwei Runs inklusive Metrik-, Item- und meta-Deltas."""
     if not args.runs or len(args.runs) < 2:
         print("Fehlermeldung: --runs braucht mindestens zwei Run-IDs.")
         print("Beispiel: sanebench parity --runs 2026-01-01_1200_modell 2026-01-01_1300_modell")
         return 2
-    print(report.compare(args.runs))
-    print()
-    print("Hinweis: Backend-Parität ist nur bei identischem Modell gültig "
-          "(gleiche Modell-ID/Quantisierung); sonst vergleicht der Report Modelle.")
-    return 0
+    try:
+        result = parity.compare_runs(
+            parity.load_run(args.runs[0]), parity.load_run(args.runs[1]))
+    except parity.ParityError as exc:
+        print(f"Fehlermeldung: {exc}")
+        return 2
+
+    if args.json:
+        print(json.dumps(parity.render_json(result), ensure_ascii=False,
+                         indent=2, sort_keys=True))
+    else:
+        print(parity.render_text(result))
+        print()
+        print("Hinweis: Vergleich nur bei identischem Modell sinnvoll; "
+              "Unterschiede in meta = Harness-Effekte, nicht Modellqualitaet.")
+    return 0 if result["compatible"] else 1
 
 
 def cmd_load(args) -> int:
@@ -765,9 +776,10 @@ def main(argv=None) -> int:
     sp.add_argument("--json", action="store_true", help="nur JSON auf stdout")
     sp.set_defaults(func=cmd_leaderboard)
 
-    sp = sub.add_parser("parity", help="Runs vergleichen (Backend-Parität, Alias auf report --compare)")
+    sp = sub.add_parser("parity", help="Zwei Runs vergleichen (Backend-Parität)")
     sp.add_argument("--runs", nargs="+", metavar="RUN",
-                    help="Run-IDs (oder 'latest'); mindestens zwei")
+                    help="Run-IDs (oder 'latest'); genau zwei werden verglichen")
+    sp.add_argument("--json", action="store_true", help="Vergleich als JSON")
     sp.set_defaults(func=cmd_parity)
 
     sp = sub.add_parser("ext", help="Community-Extensions verwalten")

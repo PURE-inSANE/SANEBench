@@ -1,6 +1,6 @@
 # 14 – Betriebsmessungen: Energie, Determinismus, Parität
 
-Stand: 2026-12-05 · Status: **Energie umgesetzt (Paket 13)**, Canary umgesetzt (Paket 14), Parität konzipiert (Paket 15)
+Stand: 2026-12-05 · Status: **Energie umgesetzt (Paket 13)**, Canary umgesetzt (Paket 14), Parität umgesetzt (Paket 15: Adapter, Probe, Run-Vergleich)
 
 ## 1. Energie und Kosten
 
@@ -58,11 +58,16 @@ sanebench parity --runs <id_studio> <id_llamacpp>
 ```
 
 `backends --probe` zeigt Name, Erreichbarkeit, Modellanzahl und erstes Modell je URL.
-`parity` ist ein Alias auf `report --compare`; die Differenztabelle je Capability entsteht aus den
-Runs. Backend-Parität gilt nur bei **identischem Modell** (gleiche Modell-ID/Quantisierung), sonst
-vergleicht der Report Modelle.
+`parity --runs <a> <b>` vergleicht zwei Läufe aus `results/<id>/summary.json`: Metriken
+(`overall`, `pass_k`, `elapsed_s`, `tokens`, `tokens_per_s`, `ttft_ms`) mit Delta `b-a`,
+Item-Scores gemeinsamer IDs und erkannte Harness-Unterschiede in `meta` (`streaming`,
+`reasoning_effort`, `temperature`, `max_tokens`, `check_engine_version`). Exit 0 bei
+kompatiblen Läufen, 1 bei unterschiedlicher Item-Menge oder Profil, 2 bei Fehlern.
+Backend-Parität gilt nur bei **identischem Modell** (gleiche Modell-ID/Quantisierung);
+sonst erscheint eine Warnung.
 
-Status: Adapter + `backends`-Befehl umgesetzt; Harness-Vergleich offen.
+Status (Paket 15): **umgesetzt** – Adapter, Probe, Run-Vergleich; der Live-Vergleich zweier
+Backends bleibt Aufgabe des Nutzers (Run je Backend starten und mit `parity` gegenüberstellen).
 
 | Ursache für Abweichung | Erkennungsmerkmal |
 |---|---|

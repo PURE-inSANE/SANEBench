@@ -122,7 +122,11 @@ ansprechen; Studio bleibt der Default:
 ```powershell
 .\.venv\Scripts\python.exe -m sanebench backends --probe http://127.0.0.1:8888 --probe ollama=http://127.0.0.1:11434
 .\.venv\Scripts\python.exe -m sanebench --base-url http://127.0.0.1:8080 models
+.\.venv\Scripts\python.exe -m sanebench parity --runs <run_a> <run_b> [--json]
 ```
+
+`parity` zeigt Metrik-Deltas (`b-a`), abweichende Items und Unterschiede in `meta`; Ausgabe
+nur bei identischem Modell als Backend-Parität lesbar (`--json` für maschinelle Weiterverarbeitung).
 
 Geplant: `sweep`; der Bild-Track (`image`) ist vorbereitet, braucht aber ein installiertes
 Diffusionsmodell. Community-Extensions (`ext`) sind umgesetzt: Format/Loader,
