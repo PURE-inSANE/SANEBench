@@ -64,7 +64,7 @@ tests:
     prompt: |
       Wie öffnet man in PureBasic 6.41 ein Fenster mit Titel "Test" und den Maßen 800x600?
       Antworte mit genau zwei Codezeilen, keine Erklärung.
-    params: {temperature: 0, max_tokens: 200}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - regex: '(?i)OpenWindow\('
       - regex: '(?i)#PB_Window_'

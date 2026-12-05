@@ -21,7 +21,8 @@ tests:
       question: "Welcher Code steht im Text? Antworte nur mit dem Code."
     params:
       temperature: 0
-      max_tokens: 32
+      max_tokens: 96
+      reasoning_effort: none
     checks:
       - metrics: true
       - contains: 'KONTAKT-2211'

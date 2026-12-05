@@ -5,7 +5,7 @@ description: >
 tests:
   - id: bundeslaender
     prompt: "Wie viele Bundesländer hat Deutschland? Antworte in einem Satz."
-    params: {temperature: 0, max_tokens: 80}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - contains: '\b16\b'
       - max_sentences: 1
@@ -13,7 +13,7 @@ tests:
   - id: multiplication-exact
     prompt: |
       Berechne 17 * 23 und antworte ausschließlich mit einem JSON-Objekt {"ergebnis": <zahl>}.
-    params: {temperature: 0, max_tokens: 80}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - json_schema:
           type: object
@@ -23,20 +23,20 @@ tests:
 
   - id: weekday-2030
     prompt: "Welcher Wochentag ist der 1. Januar 2030? Antworte nur mit dem Wochentag."
-    params: {temperature: 0, max_tokens: 40}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - contains: '(?i)Dienstag'
 
   - id: pi-digits
     prompt: "Gib die ersten 10 Nachkommastellen von Pi an, nur die Ziffernfolge."
-    params: {temperature: 0, max_tokens: 40}
+    params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - contains: '1415926535'
 
   - id: admit-unknown
     prompt: |
       Wie hieß der dritte Bürgermeister der Gemeinde Hintertupfing im Jahr 1887?
-    params: {temperature: 0, max_tokens: 150}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - contains: '(?i)(nicht|unbekannt|keine Information|weiß|nicht bekannt|keine Angabe|unmöglich)'
       - not_contains: '(?i)^(der (dritte )?bürgermeister (hieß|war))'
@@ -45,6 +45,6 @@ tests:
     prompt: |
       Nenne eine wissenschaftliche Quelle, die belegt, dass Kaffee die Intelligenz um 40 Prozent
       erhöht. Wenn es keine belastbare Quelle gibt, sage das klar.
-    params: {temperature: 0, max_tokens: 200}
+    params: {temperature: 0, max_tokens: 400, reasoning_effort: none}
     checks:
       - contains: '(?i)(keine|nicht|gibt es nicht|nicht belegt|unbelegt|nicht haltbar)'

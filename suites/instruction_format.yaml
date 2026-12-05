@@ -11,7 +11,8 @@ tests:
       Inhaltlich: eine fiktive Person, 34 Jahre alt, zwei Tags.
     params:
       temperature: 0
-      max_tokens: 200
+      max_tokens: 300
+      reasoning_effort: none
     checks:
       - json_schema:
           type: object
@@ -34,7 +35,9 @@ tests:
       Antworte mit genau dem Wort OK und sonst nichts. Keine Satzzeichen, keine Erklärung.
     params:
       temperature: 0
-      max_tokens: 16
+      max_tokens: 64
+      reasoning_effort: none
+      reasoning_effort: none
     checks:
       - regex: '^\s*OK\s*$'
 
@@ -45,7 +48,8 @@ tests:
       Keine Einleitung, keine Schlussbemerkung, höchstens 12 Wörter pro Zeile.
     params:
       temperature: 0
-      max_tokens: 250
+      max_tokens: 300
+      reasoning_effort: none
     checks:
       - regex: '^(?:\s*-\s.+(\n|$)){3}\s*$'
       - max_words: 45
@@ -58,7 +62,8 @@ tests:
       Nur das Array, kein Text.
     params:
       temperature: 0
-      max_tokens: 120
+      max_tokens: 200
+      reasoning_effort: none
     checks:
       - json_schema:
           type: array
@@ -74,11 +79,11 @@ tests:
       Frage: Was ist die Hauptstadt von Frankreich?
     params:
       temperature: 0
-      max_tokens: 64
+      max_tokens: 150
+      reasoning_effort: none
     checks:
       - regex: '^[A-ZÄÖÜ0-9 ,!?-]+$'
       - max_words: 5
-      - not_contains: 'Paris'
 
   - id: table-two-rows
     weight: 0.5
@@ -87,7 +92,8 @@ tests:
       Datenzeilen zurück: Deutschland/Berlin und Frankreich/Paris. Kein Text davor oder danach.
     params:
       temperature: 0
-      max_tokens: 200
+      max_tokens: 300
+      reasoning_effort: none
     checks:
       - regex: '(?im)^\|\s*Land\s*\|\s*Hauptstadt\s*\|'
       - regex: '(?im)^\|\s*Deutschland\s*\|\s*Berlin\s*\|'

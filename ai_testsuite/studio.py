@@ -182,7 +182,7 @@ class Studio:
         }
         body.update({k: v for k, v in params.items() if v is not None})
         if tools:
-            body["tools"] = tools
+            body["tools"] = [self._normalize_tool(t) for t in tools]
             body["tool_choice"] = tool_choice or "auto"
         if not stream:
             t0 = time.perf_counter()
@@ -190,6 +190,17 @@ class Studio:
             dt = time.perf_counter() - t0
             return self._parse(data, dt)
         return self._stream(body)
+
+    @staticmethod
+    def _normalize_tool(tool: dict) -> dict:
+        """Akzeptiert flache YAML-Tools und OpenAI-Format.
+
+        llama-server lehnt flache Tools ab ("Missing tool type"), deshalb wird
+        hier immer auf {"type": "function", "function": {...}} normalisiert.
+        """
+        if "function" in tool:
+            return tool
+        return {"type": "function", "function": tool}
 
     def _stream(self, body: dict) -> ChatResult:
         url = f"{self.base}/v1/chat/completions"
@@ -199,6 +210,7 @@ class Studio:
         t0 = time.perf_counter()
         ttft = None
         text_parts: list[str] = []
+        reason_parts: list[str] = []
         tool_calls: dict[int, dict] = {}
         usage: dict = {}
         finish = None
@@ -228,6 +240,7 @@ class Studio:
                     if delta.get("reasoning_content"):
                         if ttft is None:
                             ttft = time.perf_counter() - t0
+                        reason_parts.append(delta["reasoning_content"])
                     for tc in delta.get("tool_calls") or []:
                         idx = tc.get("index", 0)
                         slot = tool_calls.setdefault(idx, {"id": tc.get("id", ""), "type": "function",
@@ -253,6 +266,7 @@ class Studio:
             calls.append(slot)
         return ChatResult(
             text="".join(text_parts),
+            reasoning="".join(reason_parts),
             tool_calls=calls,
             finish_reason=finish,
             usage=usage,

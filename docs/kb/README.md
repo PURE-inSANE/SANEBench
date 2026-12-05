@@ -1,0 +1,28 @@
+# Wissensdatenbank – AI-TestSuite
+
+Kuratierte, überprüfte Notizen zum Projekt. Jede Datei hat ein Thema, einen Stand und eine
+Quelle (gemessen / aus Dokumentation / Annahme). **Nur Fakten aufnehmen, die im Projekt
+verifiziert wurden** – Vermutungen gehören nach `09-offene-punkte.md`.
+
+| Datei | Inhalt | Stand |
+|---|---|---|
+| [01-umgebung.md](01-umgebung.md) | Hardware, Pfade, Python, Git, Rechte | 2026-12-05 |
+| [02-unsloth-studio-api.md](02-unsloth-studio-api.md) | Endpunkte, Auth, Offload-Felder, Fallstricke | 2026-12-05 |
+| [03-modelle-und-performance.md](03-modelle-und-performance.md) | Modelle, Quants, Messwerte | 2026-12-05 |
+| [04-testsuite-architektur.md](04-testsuite-architektur.md) | Aufbau, Datenfluss, Erweiterung | 2026-12-05 |
+| [05-checks-referenz.md](05-checks-referenz.md) | Alle Check-Typen + YAML-Syntax | 2026-12-05 |
+| [06-purebasic.md](06-purebasic.md) | PureBasic 6.41, Compiler-Check, MCP | 2026-12-05 |
+| [07-entscheidungen.md](07-entscheidungen.md) | Architektur-Entscheidungen (ADR) | 2026-12-05 |
+| [08-runbook.md](08-runbook.md) | Betrieb: starten, laden, testen, Fehler | 2026-12-05 |
+| [09-offene-punkte.md](09-offene-punkte.md) | Bekannte Lücken, Roadmap | 2026-12-05 |
+
+## Konventionen
+
+- **Code-Referenzen** als `datei:zeile` oder Funktionsname, nicht als Zeilennummer allein.
+- **Messwerte** immer mit Umgebung (GPU, Quant, Kontext, Offload).
+- **Änderung am System** (Installation, Registry, Aufgabe) im Runbook dokumentieren.
+- Bei Widerspruch zur offiziellen Doku gilt die eigene Messung – mit Datum.
+
+## Schnelleinstieg
+
+Siehe [HandOver.md](../../HandOver.md) im Projektwurzelverzeichnis.

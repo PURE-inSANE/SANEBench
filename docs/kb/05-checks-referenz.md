@@ -1,0 +1,72 @@
+# 05 – Check-Referenz
+
+Stand 2026-12-05 · Quelle: `ai_testsuite/checks.py` (`run_check`)
+
+## YAML-Syntax
+
+```yaml
+tests:
+  - id: eindeutige-id            # Pflicht, wird Dateiname (raw/<kat>/<id>.json)
+    weight: 1.0                   # optional, aktuell nur dokumentarisch
+    prompt: |                     # oder generate: {type: needle, ...}
+      …
+    system: |                     # optional
+      …
+    params:                       # wird 1:1 in den Chat-Request gegeben
+      temperature: 0
+      max_tokens: 300
+      reasoning_effort: none      # none|minimal|low|medium|high|max|xhigh
+    tools: [...]                  # optional (Suite-Ebene: gilt für alle Tests)
+    checks:
+      - json_schema: {...}
+      - not_contains: '```'
+```
+
+`max_tokens` und `temperature` haben Defaults (400 / 0.0).
+
+## Check-Typen
+
+| Check | Argument | Bestanden wenn |
+|---|---|---|
+| `contains` | Regex | Muster (case-insensitive, DOTALL) trifft |
+| `not_contains` | Regex | Muster trifft **nicht** |
+| `regex` | Regex | Muster trifft (case-sensitive, DOTALL) |
+| `not_regex` | Regex | Muster trifft nicht |
+| `starts_with` / `ends_with` | String | Antwort beginnt/endet damit |
+| `max_words` / `min_words` | int | Wortzahl (Unicode-Wörter) |
+| `max_sentences` | int | Satzanzahl (Split an `.`, `!`, `?`) |
+| `exact_count` | `{value, count}` | Vorkommen exakt |
+| `json_parse` | `true` | Irgendwo in der Antwort steht valides JSON |
+| `json_schema` | Schema | valides JSON **und** Schema erfüllt |
+| `json_field` | `{path, equals\|min\|contains}` | Feldwert-Bedingung |
+| `lang` | 0…1 | deutscher Stopword-Anteil ≥ Schwelle |
+| `umlauts_ok` | `true` | keine „ae/oe/ue"-Ersatzschreibung (heuristisch) |
+| `tool_call` | `{name, required_args, args}` | Tool-Call mit Name/Argumenten |
+| `no_tool_call` | `true` | kein Tool-Call |
+| `purebasic_compile` | `true` | Code kompiliert mit `pbcompiler` (sonst `skipped`) |
+| `metrics` | `true` | immer „bestanden", liefert nur Messwerte ins Detail |
+
+## Unterstütztes JSON-Schema (Teilmenge)
+
+`type` (auch Liste), `required`, `properties`, `additionalProperties: false`, `items`,
+`enum`, `const`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `pattern`.
+
+Bewusst **nicht** unterstützt: `oneOf`/`anyOf`/`$ref`/`format`. Für die Testfälle reicht die
+Teilmenge; fehlt etwas, ist eine Erweiterung in `_schema_errors` billiger als eine
+Schema-Bibliothek als Abhängigkeit.
+
+## Werkzeugabhängige Checks
+
+| Check | Voraussetzung | Fallback |
+|---|---|---|
+| `purebasic_compile` | `pbcompiler.exe` (ENV `PBCOMPILER` oder Standardpfade) | `skipped`, zählt nicht in den Score |
+
+## Fallstricke
+
+1. **`not_contains` ist case-insensitive.** `not_contains: 'Paris'` schlägt auch bei korrektem
+   `PARIS` fehl. Wenn Groß-/Kleinschreibung Teil des Tests ist, `not_regex` mit `(?-i)` nutzen.
+2. **Reasoning frisst das Token-Budget.** Bei Qwen4 gehen bei kleinen `max_tokens` alle Tokens
+   ins Nachdenken → `finish_reason: length`, `text` leer. Deshalb bei Kurzformat-Tests
+   `reasoning_effort: none` **und** ausreichend `max_tokens` setzen.
+3. **Regex-Anker** gelten für die gesamte Antwort inkl. Whitespace – `^\s*OK\s*$` statt `^OK$`.
+4. **Check-Namen sind exakt** – ein Tippfehler wird als `skipped` gewertet (sichtbar im Report).

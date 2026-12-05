@@ -74,6 +74,7 @@ def cmd_run(args) -> int:
         categories=cats,
         limit=limit,
         max_tokens_override=args.max_tokens,
+        test_ids=args.test,
     )
     out = runner.save(run_obj)
     md_path, html_path = report.write_reports(run_obj.run_id)
@@ -119,6 +120,7 @@ def main(argv=None) -> int:
     sp.add_argument("--profile", choices=list(config.RUN_PROFILES), help="Laufprofil (quick/full/smoke)")
     sp.add_argument("--categories", help="Kommagetrennte Kategorien")
     sp.add_argument("--limit", type=int, help="Max. Tests pro Kategorie")
+    sp.add_argument("--test", help="Kommagetrennte Test-IDs (Filter innerhalb der Kategorien)")
     sp.add_argument("--max-tokens", type=int, help="max_tokens für alle Tests überschreiben")
     sp.set_defaults(func=cmd_run)
 
@@ -131,6 +133,8 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
     if getattr(args, "categories", None) and isinstance(args.categories, str):
         args.categories = [c.strip() for c in args.categories.split(",") if c.strip()]
+    if getattr(args, "test", None) and isinstance(args.test, str):
+        args.test = [t.strip() for t in args.test.split(",") if t.strip()]
     return args.func(args)
 
 

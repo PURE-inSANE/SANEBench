@@ -42,9 +42,12 @@ ai_testsuite/      Runner, Studio-Client, Checks, Reporting
 suites/            Testdefinitionen (YAML, deklarativ)
 profiles.yaml      Ladeprofile (Offload-/Kontext-Parameter) und Profil-Sets
 docs/              API-Notizen, Methodik
+docs/kb/           Wissensdatenbank (Einstieg: docs/kb/README.md)
 scripts/           Startskripte für Unsloth Studio + Qwen4
 results/           Messläufe (nicht versioniert)
 ```
+
+Übergabe und Projektstatus: **[HandOver.md](HandOver.md)**
 
 ## Kategorien
 

@@ -116,8 +116,10 @@ def run_test(studio: Studio, model: str, test: dict, category: str) -> dict:
     }
 
 
-def collect_tests(categories: list[str] | None, limit: int | None) -> list[tuple[str, dict]]:
+def collect_tests(categories: list[str] | None, limit: int | None,
+                  test_ids: list[str] | None = None) -> list[tuple[str, dict]]:
     cats = categories or config.all_categories()
+    wanted = {t.lower() for t in (test_ids or [])}
     out: list[tuple[str, dict]] = []
     for cat in cats:
         if cat not in config.SUITE_FILES:
@@ -125,6 +127,8 @@ def collect_tests(categories: list[str] | None, limit: int | None) -> list[tuple
         suite = config.load_suite(cat)
         suite_tools = suite.get("tools")
         tests = suite.get("tests") or []
+        if wanted:
+            tests = [t for t in tests if str(t.get("id", "")).lower() in wanted]
         if limit:
             tests = tests[:limit]
         for test in tests:
@@ -157,7 +161,8 @@ def aggregate(results: list[dict]) -> dict:
 
 
 def run(model: str, categories: list[str] | None = None, limit: int | None = None,
-        max_tokens_override: int | None = None, progress=print) -> TestRun:
+        max_tokens_override: int | None = None, test_ids: list[str] | None = None,
+        progress=print) -> TestRun:
     studio = Studio()
     try:
         status = studio.status()
@@ -183,7 +188,7 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         "hardware": studio.hardware(),
     }
 
-    tests = collect_tests(categories, limit)
+    tests = collect_tests(categories, limit, test_ids)
     progress(f"{len(tests)} Tests für {model} -> {run_obj.dir}")
 
     for i, (cat, test) in enumerate(tests, 1):
