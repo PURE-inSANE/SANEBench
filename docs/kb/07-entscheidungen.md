@@ -25,7 +25,7 @@ Verworfen: `n_cpu_moe=30` (5,6 tok/s – schlechter als Auto).
 
 ## ADR-005: Ladeparameter in `profiles.yaml` + Skript, nicht „im Modell"
 **2026-12-05** · Studio persistiert Offload-Einstellungen nicht (nur `last_local_model_load`).
-Deshalb: Profile im Repo (`profiles.yaml`), `ai_testsuite load --profile …` und
+Deshalb: Profile im Repo (`profiles.yaml`), `sanebench load --profile …` und
 `C:\Users\Cheffe\Scripts\unsloth-qwen4.ps1` (allgemeines Startskript, bewusst außerhalb des Repos)
 mit denselben Werten. Verworfen: auf UI-Einstellungen verlassen
 (fällt bei jedem Reload auf `auto` zurück).
@@ -79,7 +79,7 @@ Item-Vorrat würde Reproduktion durch Dritte unmöglich machen. Schutz stattdess
 Verworfen: 20 % private Items. Konsequenz: `generalization_gap` als Kennzahl entfällt.
 
 ## ADR-014: Reproduktion statt Moderation
-**2026-12-05** · Vertrauen entsteht durch `ai_testsuite verify` (Integritätsprüfung offline,
+**2026-12-05** · Vertrauen entsteht durch `sanebench verify` (Integritätsprüfung offline,
 Ausführungsprüfung mit Toleranzen) und zwei unabhängige Bestätigungen. Menschen greifen nur bei
 Beschwerde oder Audit ein. Verworfen: Redaktions-Warteschlange für jede Einreichung (skaliert nicht).
 

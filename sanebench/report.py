@@ -86,7 +86,7 @@ DASHBOARD_TEMPLATE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI-TestSuite – __RUN__</title>
+<title>SANEBench – __RUN__</title>
 <style>
   :root { color-scheme: dark; --bg:#0f1115; --card:#171a21; --line:#262b36; --txt:#e6e8ee;
           --dim:#9aa3b2; --ok:#3ddc97; --bad:#ff6b6b; --mid:#ffd166; --acc:#6aa9ff; }
@@ -118,7 +118,7 @@ DASHBOARD_TEMPLATE = """<!doctype html>
 </style>
 </head>
 <body>
-<h1>AI-TestSuite</h1>
+<h1>SANEBench</h1>
 <div class="sub">Run <code>__RUN__</code> · Modell <code>__MODEL__</code> · __START__</div>
 <div class="grid" id="cards"></div>
 <h2>Kategorien</h2>

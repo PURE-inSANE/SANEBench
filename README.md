@@ -1,4 +1,4 @@
-# AI-TestSuite
+# SANEBench
 
 Test-Suite für lokale KI-Modelle über die **Unsloth-Studio-API** (GGUF/MLX) – deterministische Checks,
 Performance-Messung, Markdown-/JSON-Reports und ein statisches HTML-Dashboard.
@@ -6,7 +6,7 @@ Performance-Messung, Markdown-/JSON-Reports und ein statisches HTML-Dashboard.
 ## Installation
 
 ```powershell
-cd C:\OpenCode\AI-TestSuite
+cd C:\OpenCode\SANEBench
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
@@ -15,22 +15,22 @@ python -m venv .venv
 
 ```powershell
 # Was ist geladen / verfügbar?
-.\.venv\Scripts\python.exe -m ai_testsuite models
+.\.venv\Scripts\python.exe -m sanebench models
 
 # Schnelltest: 2 Tests pro Kategorie auf dem aktiven Modell
-.\.venv\Scripts\python.exe -m ai_testsuite run --profile quick
+.\.venv\Scripts\python.exe -m sanebench run --profile quick
 
 # Komplette Suite
-.\.venv\Scripts\python.exe -m ai_testsuite run --profile full
+.\.venv\Scripts\python.exe -m sanebench run --profile full
 
 # Nur bestimmte Kategorien
-.\.venv\Scripts\python.exe -m ai_testsuite run --categories coding,instruction-format
+.\.venv\Scripts\python.exe -m sanebench run --categories coding,instruction-format
 
 # Modell laden (optimierte Offload-Parameter aus profiles.yaml)
-.\.venv\Scripts\python.exe -m ai_testsuite load --profile qwen4-35b-a3b-ud-q4_k_m
+.\.venv\Scripts\python.exe -m sanebench load --profile qwen4-35b-a3b-ud-q4_k_m
 
 # Report + Dashboard neu bauen
-.\.venv\Scripts\python.exe -m ai_testsuite report --run latest
+.\.venv\Scripts\python.exe -m sanebench report --run latest
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
@@ -55,7 +55,7 @@ PDF neu bauen (braucht Edge/Chrome):
 ## Aufbau
 
 ```
-ai_testsuite/      Runner, Studio-Client, Checks, Reporting
+sanebench/      Runner, Studio-Client, Checks, Reporting
 suites/            Testdefinitionen (YAML, deklarativ)
 profiles.yaml      Ladeprofile (Offload-/Kontext-Parameter) und Profil-Sets
 docs/              API-Notizen, Methodik

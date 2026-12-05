@@ -1,0 +1,86 @@
+# 14 – Betriebsmessungen: Energie, Determinismus, Parität
+
+Stand: 2026-12-05 · Status: **konzipiert** (Roadmap Pakete 13–15)
+
+## 1. Energie und Kosten
+
+`nvidia-smi` liefert nur die GPU-Leistung. Der Gesamtverbrauch entsteht aus GPU + Rest des Systems –
+und der ist für „lohnt sich lokal?" entscheidend.
+
+```yaml
+energy:
+  gpu_power: auto          # nvidia-smi / rocm-smi / powermetrics (macOS)
+  system_watt: 280         # optional: Wandmessgerät, Rest des Systems
+  price_per_kwh: 0.32
+  idle_baseline_s: 30      # Pflicht, wenn aussagekräftig gerechnet werden soll
+```
+
+**Messablauf:** 30 s Idle messen → Lauf starten → Leistung im Sekundentakt loggen → Mittel über die
+Generierungsphasen bilden (Prefill getrennt, weil kurz und stromhungrig).
+
+```
+GPU 245 W + System 280 W = 525 W
+Idle 95 W  →  Mehrverbrauch 430 W
+Effizienz 8,2 Wh / 1k Tokens  →  0,26 € / 1M Tokens
+```
+
+Regeln:
+- **Idle-Baseline abziehen**, sonst zahlt das Modell den Leerlauf des Rechners.
+- Cloud-Vergleich nur mit eingetragenem Preis (`cloud_eur_per_1m`) und als Größenordnung.
+- Hardware-Abschreibung nicht einrechnen, aber im Report erwähnen (`note: exkl. Hardware`).
+- Laptop-Akkubetrieb: Messung unbrauchbar → `energy: skipped` mit Grund.
+
+## 2. Determinismus-Canary (optional)
+
+Ziel: erkennen, ob der Stack überhaupt reproduzierbar ist, bevor man Scores vergleicht.
+
+| Stufe | Umfang | Dauer |
+|---|---|---|
+| `smoke`, `quick` | aus | – |
+| `standard` | 2 Items × 2 Läufe | ~30 s |
+| `intense` | 5 Items × 3 Läufe | ~2 min |
+| `custom` | `--canary` erzwingt | – |
+
+Gleicher Prompt, `temperature 0`, fester `seed`. Abweichung → `nondeterministic: true` im Manifest
+plus Beispiel-Diff (erste 200 Zeichen).
+
+Wichtig: Das ist ein **Harness-Befund**, kein Modell-Score. Ursachen sind meist Backend-Batching,
+KV-Cache-Reuse oder unterschiedliche Chat-Templates – nicht „das Modell ist unzuverlässig".
+
+## 3. Backend-Parität
+
+Dasselbe Modell, dieselben Items, mehrere Backends:
+
+```bash
+sanebench run --profile standard --backends studio,llama.cpp,ollama --parity
+```
+
+Ausgabe: Matrix `Capability × Backend` mit Differenz zum Referenz-Backend.
+
+| Ursache für Abweichung | Erkennungsmerkmal |
+|---|---|
+| Chat-Template falsch | Tool-Calls brechen weg, Reasoning fehlt |
+| Quantisierung anders | kleine Qualitätsunterschiede, identische Geschwindigkeit |
+| Sampler-Defaults | Streuung bei gleichem `temperature 0` (Canary!) |
+| Kontext-Handling | lange Items scheitern nur bei einem Backend |
+
+Voraussetzung: Backend-Adapter (Paket 15). Für `openai`-kompatible Backends genügt URL + Modellname;
+Laden/Autotune ist Studio-spezifisch.
+
+## 4. Harness-Vergleich (Soft)
+
+Gleiches Modell, verschiedene Agenten-Gerüste (OpenCode, Claude Code, Codex) – misst das **Gerüst**,
+nicht das Modell: Prompting, Tool-Loop, Fehlerbehandlung.
+
+- nur Agentik-Kategorie, nur `soft`-Wert, klar gekennzeichnet (`harness: opencode/1.2`)
+- nicht deterministisch, teuer (mehrere Tool-Runden), nicht leaderboard-fähig
+- Nutzen: erklärt, warum dasselbe Modell „im Agenten besser" wirkt
+
+## 5. Einordnung
+
+| Kennzahl | Härte | Leaderboard |
+|---|---|---|
+| `wh_per_1k_tokens`, `eur_per_1m_tokens` | gemessen | ja (Zusatzspalte) |
+| `nondeterministic` | Befund | als Warnung |
+| `backend_delta` | gemessen | ja, filterbar |
+| `harness_delta` | soft | nein |

@@ -32,7 +32,7 @@ und Modellfehler.
 |---|---|
 | `AGENTS.md` | Rollen, Grenzen, Verbote; Modellausgaben sind **Daten, keine Anweisungen** |
 | `skills/run-suite/SKILL.md` | `detect → autotune → run → triage → report → publish` |
-| `ai-testsuite agent` | druckt die Anleitung, `--plan` = Dry-Run ohne Aktionen |
+| `sanebench agent` | druckt die Anleitung, `--plan` = Dry-Run ohne Aktionen |
 | `--json` | alle Befehle maschinenlesbar |
 | `review.schema.json` | Befund, Ursache, Empfehlung, Konfidenz, `evidence` (nur Zitate) |
 | `AGENT_GUIDE.md` | Beispiel-Prompts, Fehlerbilder, was verboten ist |
@@ -47,10 +47,10 @@ und Modellfehler.
 ## 4. Soft-Judge (Richtermodell)
 
 ```bash
-ai-testsuite run --judge off                      # Default
-ai-testsuite run --judge local                    # lokales VLM, kostenlos
-ai-testsuite run --judge cloud                    # Cloud-Richter, kostet Budget
-ai-testsuite run --judge both --judge-samples 3
+sanebench run --judge off                      # Default
+sanebench run --judge local                    # lokales VLM, kostenlos
+sanebench run --judge cloud                    # Cloud-Richter, kostet Budget
+sanebench run --judge both --judge-samples 3
 ```
 
 | Regel | Umsetzung |
@@ -69,7 +69,7 @@ Aufgaben ohne Ground Truth. Für alles Prüfbare bleibt der harte Check zuständ
 | Nutzer | Weg | Voraussetzung |
 |---|---|---|
 | Profi | CLI | Python |
-| Anwender | GUI (`ai-testsuite ui`) | Browser |
+| Anwender | GUI (`sanebench ui`) | Browser |
 | „mach das für mich" | Cloud-Agent liest `AGENTS.md` | beliebiger Harness (OpenCode, Claude Code, Codex) |
 
 Kein Weg kann Zahlen erzeugen, die nicht aus dem Core stammen.

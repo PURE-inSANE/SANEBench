@@ -19,14 +19,14 @@ dichte 30B-Modelle.
 
 - Standard: `py -3.12` → `C:\Users\Cheffe\AppData\Local\Programs\Python\Python312\python.exe`
 - Zusätzlich 3.11.9 auf `PATH` (Vorsicht: `python` ≠ `py -3.12`).
-- Projekt-Venv: `C:\OpenCode\AI-TestSuite\.venv` (Python 3.12, `requests`, `PyYAML`).
+- Projekt-Venv: `C:\OpenCode\SANEBench\.venv` (Python 3.12, `requests`, `PyYAML`).
 - Kein `uv` installiert.
 
 ## Pfade und Ressourcen
 
 | Zweck | Pfad |
 |---|---|
-| Projekt | `C:\OpenCode\AI-TestSuite` |
+| Projekt | `C:\OpenCode\SANEBench` |
 | Unsloth Studio (App) | `%LOCALAPPDATA%\Unsloth Studio (Desktop)\unsloth-studio.exe` |
 | Studio-Backend (Venv) | `%USERPROFILE%\.unsloth\studio\unsloth_studio` (Python 3.13, torch cu130) |
 | Studio-Datenbank | `%USERPROFILE%\.unsloth\studio\studio.db` |

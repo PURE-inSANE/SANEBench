@@ -19,7 +19,7 @@ POST /api/auth/desktop-login
 
 - Weiter mit `Authorization: Bearer <access_token>`.
 - **JWT-Lebensdauer ca. 75 Minuten** → bei `401` neu einloggen. Der Client in
-  `ai_testsuite/studio.py` macht das automatisch (ein Retry pro Request).
+  `sanebench/studio.py` macht das automatisch (ein Retry pro Request).
 - Das Passwort der Web-UI (`.bootstrap_password`) ist für die API **nicht** nötig.
 - Token-Cache: `%TEMP%\unsloth-token.txt` (nur Komfort, wird bei 401 verworfen).
 

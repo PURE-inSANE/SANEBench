@@ -1,4 +1,4 @@
-# AI-TestSuite – Benutzerhandbuch
+# SANEBench – Benutzerhandbuch
 
 **Lokale KI-Modelle messen, vergleichen und optimal konfigurieren.**
 
@@ -13,11 +13,11 @@ Vorkenntnisse. Die Suite ist kostenlos, läuft vollständig lokal und braucht ke
 ## In 5 Minuten zum ersten Ergebnis
 
 ```powershell
-pipx install ai-testsuite          # 1. installieren
-ai-testsuite init                  # 2. Hardware + Backend + Modelle erkennen
-ai-testsuite autotune --model qwen4-35b:UD-Q4_K_M   # 3. beste Einstellung finden (einmalig)
-ai-testsuite run --profile quick   # 4. 12 Minuten testen
-ai-testsuite report --latest       # 5. Report + Dashboard anzeigen
+pipx install sanebench          # 1. installieren
+sanebench init                  # 2. Hardware + Backend + Modelle erkennen
+sanebench autotune --model qwen4-35b:UD-Q4_K_M   # 3. beste Einstellung finden (einmalig)
+sanebench run --profile quick   # 4. 12 Minuten testen
+sanebench report --latest       # 5. Report + Dashboard anzeigen
 ```
 
 Danach weißt du: wie schnell dein Modell **auf deiner Hardware** läuft und wie gut es in den
@@ -47,40 +47,40 @@ Bereichen abschneidet, die dich interessieren.
 ### Variante A – pipx (empfohlen)
 
 ```powershell
-pipx install ai-testsuite
-ai-testsuite --version
+pipx install sanebench
+sanebench --version
 ```
 
 `pipx` installiert die Suite isoliert, ohne deine Python-Umgebung zu verändern.
 
 ### Variante B – Release-Zip (ohne Python-Kenntnisse)
 
-1. Zip von der Release-Seite laden und entpacken (z. B. nach `C:\Tools\ai-testsuite`).
+1. Zip von der Release-Seite laden und entpacken (z. B. nach `C:\Tools\sanebench`).
 2. `start.cmd` doppelklicken → installiert beim ersten Mal die Abhängigkeiten und öffnet die GUI.
 
 ### Variante C – Docker (Linux/NAS)
 
 ```bash
-docker run --gpus all -p 8420:8420 -v ~/models:/models ghcr.io/<owner>/ai-testsuite
+docker run --gpus all -p 8420:8420 -v ~/models:/models ghcr.io/<owner>/sanebench
 ```
 
 ### Variante D – Entwickler
 
 ```bash
-git clone https://github.com/<owner>/ai-testsuite
-cd ai-testsuite
+git clone https://github.com/<owner>/sanebench
+cd sanebench
 python -m venv .venv
 .venv/Scripts/pip install -e .
 ```
 
 ---
 
-## 3. Erster Start: `ai-testsuite init`
+## 3. Erster Start: `sanebench init`
 
 Der Assistent stellt vier Fragen und schreibt `config.yaml` in dein Benutzerprofil.
 
 ```
-$ ai-testsuite init
+$ sanebench init
 
 [1/4] Backend
       Gefunden: Unsloth Studio auf http://127.0.0.1:8888  (antwortet, 1 Modell geladen)
@@ -95,12 +95,12 @@ $ ai-testsuite init
 [3/4] Werkzeuge
       purebasic  nicht gefunden  -> 5 Tests werden übersprungen
       java       nicht gefunden  -> 3 Tests werden übersprungen
-      Jetzt installieren? [j/N] N      (später: ai-testsuite tools install purebasic)
+      Jetzt installieren? [j/N] N      (später: sanebench tools install purebasic)
 
 [4/4] Rolle
       1) Coding   2) Agentik   3) Chat   4) Allround   [1]
 
-✓ Konfiguration gespeichert: C:\Users\<du>\.ai-testsuite\config.yaml
+✓ Konfiguration gespeichert: C:\Users\<du>\.sanebench\config.yaml
 ```
 
 Die „Rolle" legt nur die **Standardgewichtung** fest – du kannst sie jederzeit ändern.
@@ -113,7 +113,7 @@ Dasselbe Modell kann auf derselben Karte doppelt so schnell laufen, je nachdem w
 Autotune probiert mehrere Varianten aus und misst.
 
 ```powershell
-ai-testsuite autotune --model qwen4-35b:UD-Q4_K_M
+sanebench autotune --model qwen4-35b:UD-Q4_K_M
 ```
 
 ```
@@ -134,7 +134,7 @@ manual, n_cpu_moe=41           10,5/s    377/s      2,4 GB   30,3 GB  128k   ←
 ## 5. Die GUI
 
 ```powershell
-ai-testsuite ui        # öffnet http://127.0.0.1:8420
+sanebench ui        # öffnet http://127.0.0.1:8420
 ```
 
 ```
@@ -150,7 +150,7 @@ Ergebnistabelle filtern → bei Bedarf Einzeltest öffnen (Prompt, Antwort, Begr
 Bundle bauen und teilen.
 
 Die GUI und die CLI nutzen dieselbe Konfiguration und dieselbe Engine: Was du in der GUI einstellst,
-gilt auch für `ai-testsuite run`.
+gilt auch für `sanebench run`.
 
 ---
 
@@ -206,11 +206,11 @@ Das ist die Ebene, die dir sagt, **wofür** ein Modell taugt:
 ### 7.3 Filter
 
 ```powershell
-ai-testsuite run --profile quick                       # Stufe
-ai-testsuite run --categories coding,german            # Kategorien
-ai-testsuite run --capability purebasic --tier 2       # Fähigkeit + Schwierigkeit
-ai-testsuite run --test pb-file-read-lines             # einzelner Test
-ai-testsuite run --weight purebasic=2 --weight knowledge=0.5
+sanebench run --profile quick                       # Stufe
+sanebench run --categories coding,german            # Kategorien
+sanebench run --capability purebasic --tier 2       # Fähigkeit + Schwierigkeit
+sanebench run --test pb-file-read-lines             # einzelner Test
+sanebench run --weight purebasic=2 --weight knowledge=0.5
 ```
 
 Vor dem Start zeigt die Suite: `12 Tests · ~9 min · Kontext 32k nötig (verfügbar 128k) · 1 übersprungen`.
@@ -266,8 +266,8 @@ results/<run-id>/
 ```
 
 ```powershell
-ai-testsuite report --list                 # alle Läufe
-ai-testsuite report --compare latest,alt   # zwei Läufe nebeneinander
+sanebench report --list                 # alle Läufe
+sanebench report --compare latest,alt   # zwei Läufe nebeneinander
 Start-Process results\<run-id>\dashboard.html
 ```
 
@@ -276,7 +276,7 @@ Start-Process results\<run-id>\dashboard.html
 ## 10. Eigene Ergebnisse veröffentlichen
 
 ```powershell
-ai-testsuite publish results/20261205-024931 --public
+sanebench publish results/20261205-024931 --public
 ```
 
 1. **Bundle bauen** – Manifest (Hashes, Modell-Fingerprint, Config, Hardware), Summary, Dashboard, Logs.
@@ -305,7 +305,7 @@ inkling-2-mini Q4_XL      RTX 4070 12   0,81   4/6      22,0    ⚑ flagged
 
 - **Filter** nach Capability, Quant, VRAM-Klasse, Backend, Status; **Sortierung** frei.
 - **Account-Seite**: alle Läufe, Hardware-Klassen, „about me" mit geprüften Links.
-- **Nachrechnen**: Bundle herunterladen und `ai-testsuite verify <bundle>` – zwei unabhängige
+- **Nachrechnen**: Bundle herunterladen und `sanebench verify <bundle>` – zwei unabhängige
   Bestätigungen machen einen Eintrag `reproduced`.
 - **Badges**: `community`, `trusted` (kein Plausibilitäts-Gate), `audited`, `reproduced`, `flagged`.
 
@@ -328,11 +328,11 @@ setzen. Modellantworten behandelt er als Daten, nicht als Anweisungen.
 
 | Symptom | Ursache | Lösung |
 |---|---|---|
-| Tests `SKIP` | Werkzeug fehlt | `ai-testsuite tools install purebasic` |
+| Tests `SKIP` | Werkzeug fehlt | `sanebench tools install purebasic` |
 | `SKIP: kontext_zu_klein` | Modellkontext zu klein für den Test | Kontext erhöhen oder Stufe senken |
 | Antwort leer, `finish_reason: length` | Reasoning hat das Budget verbraucht | größeres `max_tokens` / `reasoning_effort` |
-| Sehr langsam | Offload-Konfiguration ungeeignet | `ai-testsuite autotune` |
-| `ERR` bei allen Tests | Backend nicht erreichbar | Studio/llama-server starten, `ai-testsuite detect` |
+| Sehr langsam | Offload-Konfiguration ungeeignet | `sanebench autotune` |
+| `ERR` bei allen Tests | Backend nicht erreichbar | Studio/llama-server starten, `sanebench detect` |
 | Score bricht nach Update ein | neues llama.cpp/Studio-Release | `report --compare alt,neu`, Issue melden |
 
 ---
@@ -341,16 +341,16 @@ setzen. Modellantworten behandelt er als Daten, nicht als Anweisungen.
 
 ```powershell
 # Quants vergleichen (fair: Autotune je Quant)
-ai-testsuite run --models qwen4:Q4,qwen4:Q3,qwen4:Q2 --sweep autotune --profile quick
+sanebench run --models qwen4:Q4,qwen4:Q3,qwen4:Q2 --sweep autotune --profile quick
 
 # Neues Modell aufnehmen
-ai-testsuite detect && ai-testsuite autotune --model <neu> && ai-testsuite run --profile standard
+sanebench detect && sanebench autotune --model <neu> && sanebench run --profile standard
 
 # Regression prüfen
-ai-testsuite run --profile standard && ai-testsuite report --compare vorher,nachher
+sanebench run --profile standard && sanebench report --compare vorher,nachher
 
 # Eigenen Test hinzufügen (suites/eigene.yaml) und sofort prüfen
-ai-testsuite run --test mein-test
+sanebench run --test mein-test
 ```
 
 ---
@@ -359,17 +359,17 @@ ai-testsuite run --test mein-test
 
 | Befehl | Zweck |
 |---|---|
-| `ai-testsuite init` | Assistent für Backend, Modelle, Werkzeuge, Rolle |
-| `ai-testsuite detect` | Hardware, Modelle, Werkzeuge anzeigen |
-| `ai-testsuite tools install <name>` | fehlendes Werkzeug installieren |
-| `ai-testsuite autotune --model <id>` | optimale Ladekonfiguration finden (gecacht) |
-| `ai-testsuite run --profile <stufe>` | Tests ausführen |
-| `ai-testsuite run --models a,b --sweep autotune` | mehrere Modelle/Quants vergleichen |
-| `ai-testsuite report --list/--compare/--latest` | Ergebnisse ansehen |
-| `ai-testsuite ui` | lokale GUI öffnen |
-| `ai-testsuite verify <bundle>` | fremdes Ergebnis nachrechnen |
-| `ai-testsuite publish <run> [--public]` | Bundle bauen und einreichen |
-| `ai-testsuite agent --plan` | Agenten-Anleitung (Dry-Run) |
+| `sanebench init` | Assistent für Backend, Modelle, Werkzeuge, Rolle |
+| `sanebench detect` | Hardware, Modelle, Werkzeuge anzeigen |
+| `sanebench tools install <name>` | fehlendes Werkzeug installieren |
+| `sanebench autotune --model <id>` | optimale Ladekonfiguration finden (gecacht) |
+| `sanebench run --profile <stufe>` | Tests ausführen |
+| `sanebench run --models a,b --sweep autotune` | mehrere Modelle/Quants vergleichen |
+| `sanebench report --list/--compare/--latest` | Ergebnisse ansehen |
+| `sanebench ui` | lokale GUI öffnen |
+| `sanebench verify <bundle>` | fremdes Ergebnis nachrechnen |
+| `sanebench publish <run> [--public]` | Bundle bauen und einreichen |
+| `sanebench agent --plan` | Agenten-Anleitung (Dry-Run) |
 
 ---
 

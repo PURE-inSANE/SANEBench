@@ -69,11 +69,11 @@ Prompts-only-Extensions (ohne `exec`) laufen ohne Sonderfreigabe, weil sie nur T
 ## 5. Befehle
 
 ```bash
-ai-testsuite ext search purebasic
-ai-testsuite ext install <id> --allow-untrusted
-ai-testsuite run --extensions curated|all|none
-ai-testsuite ext rate <id> --useful|--useless|--broken|--unfair
-ai-testsuite ext submit <pfad>          # PR gegen die Registry
+sanebench ext search purebasic
+sanebench ext install <id> --allow-untrusted
+sanebench run --extensions curated|all|none
+sanebench ext rate <id> --useful|--useless|--broken|--unfair
+sanebench ext submit <pfad>          # PR gegen die Registry
 ```
 
 ## 6. Feedback: „useless test" als Sensor, nicht als Richter

@@ -1,6 +1,6 @@
 # 05 – Check-Referenz
 
-Stand 2026-12-05 · Quelle: `ai_testsuite/checks.py` (`run_check`)
+Stand 2026-12-05 · Quelle: `sanebench/checks.py` (`run_check`)
 
 ## YAML-Syntax
 

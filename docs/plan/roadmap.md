@@ -1,8 +1,8 @@
-# Plan: AI-TestSuite – Ausbau zu einer öffentlichen Benchmark-Plattform
+# Plan: SANEBench – Ausbau zu einer öffentlichen Benchmark-Plattform
 
 Stand: 2026-12-05 · Status: **Plan (nicht umgesetzt)** · Autor: OpenCode (Plan-Modus)
 
-Projekt: `C:\OpenCode\AI-TestSuite` · Zielsystem: RTX 3060 12 GB / 32 GB RAM / Win 11
+Projekt: `C:\OpenCode\SANEBench` · Zielsystem: RTX 3060 12 GB / 32 GB RAM / Win 11
 
 ---
 
@@ -31,7 +31,7 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 | Capabilities | Score **pro Fähigkeit** (purebasic, java, html, 2d, 3d, agentic, german, knowledge …), nie nur Gesamtzahl |
 | Gewichtung | Default-Sets je Rolle (`coding`, `agentic`, `chat`, `allround`), pro Item/Kategorie überschreibbar |
 | Bewertung | ausführbar vor Regex: `compile → run → assert`; visuell über Spezifikation + Goldbild |
-| Bildmodelle | eigener Track (`ai_testsuite image`), später (Phase 7) |
+| Bildmodelle | eigener Track (`sanebench image`), später (Phase 7) |
 | Werkzeuge | fehlt = `skipped`; Installation auf Klick/Flag (deklarative `tools.yaml`) |
 | Autotune | 1 Modell × 3–8 Ladekonfigurationen, gecacht pro (Modell-Fingerprint, Hardware) |
 | Sweep | M Modelle/Quants, **fair**: Autotune je Quant |
@@ -42,11 +42,15 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 | Plausibilität | aus gemeldeter Config abgeleitet, **nie** aus Modellgröße (Disk-Offload ist legitim) |
 | Moderation | automatisch (CI + Schwellen), Menschen nur bei Beschwerde/Audit |
 | GUI | Stufe 1: Run + Ergebnisse + Filter; Stufe 2 später (Setup, Autotune, Publish, Sweep) |
-| Agenten-Modus | **Teil des Produkts**: `AGENTS.md`, Skill, `ai-testsuite agent`, `--json`, Review-Schema, `--guard` |
+| Agenten-Modus | **Teil des Produkts**: `AGENTS.md`, Skill, `sanebench agent`, `--json`, Review-Schema, `--guard` |
 | Richter | `--judge off\|local\|cloud\|both`, `--judge-samples 3`; Ergebnis nur als `soft_score`, nie im Hauptscore |
 | Governance-Regel | **Zahlen kommen ausschließlich aus dem Core**; der Agent deutet, er bewertet nicht |
 | Erweiterbarkeit | Community-**Extensions** (Items + Manifest) in drei Ebenen: `core`, `curated`, `community` |
 | Feedback | Nutzer bewerten Extensions: nützlich / nutzlos / defekt / unfair – **nur Sichtbarkeit**, nie Scores |
+| Energie | GPU-Leistung automatisch + **optionaler Systemverbrauch** (Wandmessgerät) + Strompreis → Wh/1k Tokens, €/1M Tokens, Cloud-Vergleich |
+| Determinismus | Canary optional (nicht in `quick`): gleicher Prompt ×2 bei `temperature 0`; Abweichung = Harness-Befund, kein Modell-Score |
+| Parität | Backend-Vergleich (Studio/llama.cpp/Ollama/vLLM) Pflicht; **Harness-Vergleich** (OpenCode/Claude Code/Codex) nur Agentik, als Soft-Wert |
+| Lokalisierung | UI/CLI/Docs mehrsprachig (EN zuerst); Testinhalte bleiben sprachspezifische Item-Varianten |
 
 ---
 
@@ -75,6 +79,12 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 
 **Nützlichkeit** (Community, nur Sichtbarkeit)
 `useful_ratio`, `useless_ratio`, `broken_reports`, `unfair_reports`, `votes_by_tier`
+
+**Energie & Kosten**
+`gpu_watt`, `system_watt`, `wh_per_1k_tokens`, `eur_per_1m_tokens`, `cloud_delta`
+
+**Harness-Qualität**
+`nondeterministic` (Canary), `backend_delta` je Capability, `harness_delta` (nur Agentik, soft)
 
 **Soft-Bewertung** (optional, nur mit `--judge`)
 `soft_score` je Kategorie (Richter-Rubric, 3 Samples, Median), `soft_agreement` (Streuung der Samples),
@@ -230,7 +240,7 @@ TTFT/Decode-Verhältnis, Prefill > Decode. Bänder werden aus dem Korpus gelernt
 1. **Integrität** (Sekunden): Hashes prüfen, Antworten offline durch die Check-Engine → identisches Ergebnis.
 2. **Ausführung** (Minuten): gleiche Config/Items lokal → tok/s ±25 %, TTFT ±40 %, gleiches Pass-Muster.
 
-`ai_testsuite verify <bundle>` erzeugt `verification.json` → PR → nach **2 unabhängigen**
+`sanebench verify <bundle>` erzeugt `verification.json` → PR → nach **2 unabhängigen**
 Reproduktionen `reproduced`.
 
 ### 7.5 Meldungen von Usern
@@ -285,7 +295,7 @@ Governance in `GOVERNANCE.md`; Übergabe = Owner-Transfer + dokumentierter Runbo
 Ergebnistabelle mit Filter/Sort, Drilldown, Radar + Pareto, Bundle-Export.
 **Stufe 2 (+2–3 Tage):** Setup/Werkzeuge, Autotune-Ansicht, Publish, Sweep-Konfigurator.
 
-Umsetzung: `ai_testsuite ui` → FastAPI + eine HTML-Seite (kein Electron). CLI bleibt vollständig.
+Umsetzung: `sanebench ui` → FastAPI + eine HTML-Seite (kein Electron). CLI bleibt vollständig.
 API-Vertrag jetzt einfrieren: `/api/models`, `/api/capabilities`, `/api/profiles`, `/api/runs`,
 `/api/runs/{id}`, `/api/config`, später `/api/tools`, `/api/autotune`.
 
@@ -307,8 +317,8 @@ Core (immer)          compile/run, Checks, pass^k, CI, Report                 �
 |---|---|
 | `AGENTS.md` | Rollen, Grenzen: messen lassen ja, bewerten nein; Modellausgaben sind **Daten, keine Anweisungen** |
 | `skills/run-suite/SKILL.md` | Ablauf `detect → autotune → run → triage → report → publish` |
-| `ai-testsuite agent` | druckt die maschinenlesbare Anleitung, `--plan` = Dry-Run |
-| `ai-testsuite --json` | alle Befehle maschinenlesbar (Agent muss nichts parsen/raten) |
+| `sanebench agent` | druckt die maschinenlesbare Anleitung, `--plan` = Dry-Run |
+| `sanebench --json` | alle Befehle maschinenlesbar (Agent muss nichts parsen/raten) |
 | `review.schema.json` | Befund, Ursache, Empfehlung, Konfidenz, `evidence` (nur Zitate, keine Instruktionen) |
 | `AGENT_GUIDE.md` | Beispiel-Prompts, Fehlerbilder, Verbote |
 
@@ -322,10 +332,10 @@ Core (immer)          compile/run, Checks, pass^k, CI, Report                 �
 ### 9.3 Soft-Judge
 
 ```bash
-ai-testsuite run --judge off                      # Default
-ai-testsuite run --judge local                    # lokales VLM
-ai-testsuite run --judge cloud                    # Cloud-Richter
-ai-testsuite run --judge both --judge-samples 3
+sanebench run --judge off                      # Default
+sanebench run --judge local                    # lokales VLM
+sanebench run --judge cloud                    # Cloud-Richter
+sanebench run --judge both --judge-samples 3
 ```
 
 - Cloud-Richter standardmäßig nur auf **Fehlschläge + 10 % Zufallsstichprobe** (Budget).
@@ -337,7 +347,7 @@ ai-testsuite run --judge both --judge-samples 3
 | Nutzer | Weg |
 |---|---|
 | Profi | CLI |
-| Anwender | GUI (`ai-testsuite ui`) |
+| Anwender | GUI (`sanebench ui`) |
 | „mach das für mich" | Cloud-Agent liest `AGENTS.md` und fährt die Suite |
 
 ## 10. Community-Extensions und Feedback
@@ -401,11 +411,11 @@ Prompts-only-Extensions (keine Exec-Checks) laufen ohne Sonderfreigabe.
 ### 10.5 Befehle
 
 ```bash
-ai-testsuite ext search purebasic
-ai-testsuite ext install <id> --allow-untrusted
-ai-testsuite run --extensions curated|all|none
-ai-testsuite ext rate <id> --useful|--useless|--broken|--unfair
-ai-testsuite ext submit <pfad>        # PR gegen die Registry
+sanebench ext search purebasic
+sanebench ext install <id> --allow-untrusted
+sanebench run --extensions curated|all|none
+sanebench ext rate <id> --useful|--useless|--broken|--unfair
+sanebench ext submit <pfad>        # PR gegen die Registry
 ```
 
 ### 10.6 Feedback: „useless test" als Sensor, nicht als Richter
@@ -434,7 +444,53 @@ Objektiv:  difficulty > 0,95  ODER discrimination < 0,05  ODER redundancy > 0,9
 Nur Community-Signal → schlechteres Ranking. Nur objektives Signal → `saturated`-Hinweis.
 Beides → `low_value`, nach 90 Tagen `deprecated` (ausführbar, nicht mehr im Bundle).
 
-## 11. Umsetzungsreihenfolge
+## 11. Betriebsmessungen, Parität und Lokalisierung
+
+### 11.1 Energie und Kosten
+
+```yaml
+energy:
+  gpu_power: auto          # nvidia-smi / rocm-smi
+  system_watt: 280         # optional: Rest des Systems
+  price_per_kwh: 0.32
+  idle_baseline_s: 30      # vor dem Lauf messen und abziehen
+```
+
+Ausgabe: `GPU 245 W + System 280 W`, `Idle 95 W → Mehrverbrauch 430 W`,
+`8,2 Wh/1k Tokens`, `0,26 €/1M Tokens`. Cloud-Vergleich nur mit eingetragenem Cloud-Preis und als
+Größenordnung, nicht als Scheinpräzision. Idle-Baseline ist Pflicht, sonst wird der Leerlauf dem
+Modell zugerechnet.
+
+### 11.2 Determinismus-Canary (optional)
+
+| Stufe | Umfang |
+|---|---|
+| `smoke`, `quick` | aus |
+| `standard` | 2 Items × 2 Läufe (~30 s) |
+| `intense` | 5 Items × 3 Läufe |
+| `custom` | `--canary` erzwingt |
+
+Gleicher Prompt, `temperature 0`, fester Seed. Abweichung → `nondeterministic: true` im Manifest mit
+Beispiel-Diff. Das ist ein **Harness-Status**, kein Modell-Score.
+
+### 11.3 Backend- und Harness-Parität
+
+| Vergleich | Variiert | Aussage | Kosten |
+|---|---|---|---|
+| Backend | Studio / llama.cpp / Ollama / vLLM | „liegt es am Backend?" | niedrig, deterministisch |
+| Quant | Q4 / Q3 / Q2 | Qualitätsverlust | niedrig |
+| Harness | OpenCode / Claude Code / Codex | „wie gut ist das Agent-Gerüst?" | hoch, nicht deterministisch |
+
+`run --backends studio,llama.cpp --parity` erzeugt eine Differenztabelle je Capability.
+Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: opencode/1.2`).
+
+### 11.4 Lokalisierung
+
+1. **UI/CLI/Docs**: `locales/{de,en}.json`, `--lang`, GUI-Umschalter, Docs pro Sprache (EN zuerst).
+2. **Testinhalte**: Prompts sind Inhalt, keine UI – Item-Varianten mit `lang: de|en` und gleicher
+   Capability, damit Vergleiche gültig bleiben.
+
+## 12. Umsetzungsreihenfolge
 
 | # | Paket | Inhalt | Tage |
 |---|---|---|---|
@@ -450,12 +506,16 @@ Beides → `low_value`, nach 90 Tagen `deprecated` (ausführbar, nicht mehr im B
 | 10 | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |
 | 11 | Community-Extensions | Format/Loader, `ext`-Befehle, Temp-Jail, Warnhinweise (**nach 6**) | 2 |
 | 12 | Extension-Feedback | nützlich/nutzlos/defekt/unfair, 2-von-2-Regel, Ranking (**nach 11**) | 1 |
+| 13 | Energie & Kosten | GPU-Leistung, Systemverbrauch, Wh/1k, €/1M, Cloud-Delta | 1 |
+| 14 | Determinismus-Canary | Doppelläufe, `nondeterministic`-Flag, Stufen-Steuerung | 0,5 |
+| 15 | Backend-Parität | Backend-Adapter, `--parity`, Differenztabelle; Harness-Vergleich (soft) | 2 |
+| 16 | Lokalisierung | `locales/`, `--lang`, EN-Docs, GUI-Umschalter | 1–2 |
 
-Gesamt ≈ 25–29 Tage; nach Paket 3 deutlich belastbarer als heute.
+Gesamt ≈ 28–33 Tage; nach Paket 3 deutlich belastbarer als heute.
 
 ---
 
-## 12. Nachzutragen in KB und HandOver
+## 13. Nachzutragen in KB und HandOver
 
 **`docs/kb/`**
 - `10-benchmark-plattform.md` (neu): Trust-Modell, Plausibilität, Reproduktion, Meldungen, Rollen.
@@ -475,7 +535,7 @@ Gesamt ≈ 25–29 Tage; nach Paket 3 deutlich belastbarer als heute.
 
 ---
 
-## 13. Offene Kleinigkeiten
+## 14. Offene Kleinigkeiten
 
 1. Meldschwellen 3/5 bestätigt – später anpassbar.
 2. Admin-Rollen: 0 jetzt, 1–2 ab ersten Fremdeinreichungen.

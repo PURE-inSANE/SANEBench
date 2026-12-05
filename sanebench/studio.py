@@ -106,7 +106,12 @@ class Studio:
         kw.setdefault("timeout", self.timeout)
         r = self.session.request(method, url, headers=self._headers(), **kw)
         if r.status_code == 401 and retry_auth:
+            # Cached Token verwerfen, sonst schickt _headers() denselben abgelaufenen Token erneut.
             self._token = None
+            try:
+                TOKEN_FILE.unlink()
+            except OSError:
+                pass
             r = self.session.request(method, url, headers=self._headers(), **kw)
         return r
 

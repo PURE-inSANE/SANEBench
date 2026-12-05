@@ -1,8 +1,8 @@
 """Basis-Tests für die Check-Engine (ohne Modell, ohne Netz)."""
 import unittest
 
-from ai_testsuite.checks import run_check, parse_json, _schema_errors
-from ai_testsuite.studio import ChatResult
+from sanebench.checks import run_check, parse_json, _schema_errors
+from sanebench.studio import ChatResult
 
 
 def res(text="", tool_calls=None) -> ChatResult:

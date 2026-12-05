@@ -1,4 +1,4 @@
-"""Kommandozeile der AI-TestSuite."""
+"""Kommandozeile der SANEBench."""
 from __future__ import annotations
 
 import argparse
@@ -103,7 +103,7 @@ def cmd_report(args) -> int:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="ai_testsuite", description="KI-Modell-Test-Suite (Unsloth Studio)")
+    p = argparse.ArgumentParser(prog="sanebench", description="KI-Modell-Test-Suite (Unsloth Studio)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sp = sub.add_parser("models", help="Aktives Modell und Offload-Status anzeigen")

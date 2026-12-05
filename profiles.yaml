@@ -1,4 +1,4 @@
-# Ladeprofile für `ai_testsuite load --profile <name>`
+# Ladeprofile für `sanebench load --profile <name>`
 #
 # Gemessene Bestwerte (RTX 3060 12 GB, 31 GB RAM, Unsloth Studio, llama.cpp b12966):
 #   manual, gpu_layers=99, n_cpu_moe=41, ctx=131072, mmap

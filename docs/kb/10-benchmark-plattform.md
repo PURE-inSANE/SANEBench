@@ -52,7 +52,7 @@ Check-Engine → Ergebnis muss identisch sein. Fängt nachträglich editierte Sc
 Gleiches Modell/Quant/Config/Items lokal laufen lassen (`--profile quick` reicht) →
 tok/s ±25 %, TTFT ±40 %, gleiches Pass-Muster. Fängt erfundene Zahlen.
 
-Ablauf: `ai_testsuite verify <bundle>` → `verification.json` → PR → CI validiert → nach **zwei
+Ablauf: `sanebench verify <bundle>` → `verification.json` → PR → CI validiert → nach **zwei
 unabhängigen** Reproduktionen `reproduced`. Grenzen: Sampling und Hardware sind nicht beweisbar –
 deshalb Toleranzen und mehrere Stimmen.
 

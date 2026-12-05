@@ -1,4 +1,4 @@
-# HandOver – AI-TestSuite
+# HandOver – SANEBench
 
 Stand: **2026-12-05** · Autor: OpenCode (Agent) · Auftraggeber: JAC
 
@@ -37,6 +37,10 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 | Soft-Judge (`--judge local/cloud`) | geplant (Paket 10) |
 | Community-Extensions (`ext`-Befehle) | geplant (Paket 11, siehe `docs/kb/13-community-extensions.md`) |
 | Extension-Feedback („useless test") | geplant (Paket 12) |
+| Energie/Kosten (Wh, €/1M Tokens) | geplant (Paket 13, siehe `docs/kb/14-betriebsmessungen.md`) |
+| Determinismus-Canary | geplant (Paket 14) |
+| Backend-/Harness-Parität | geplant (Paket 15) |
+| Lokalisierung (EN) | geplant (Paket 16, siehe `docs/kb/15-lokalisierung.md`) |
 | Publish + Leaderboard | geplant (Paket 6, siehe `docs/kb/10-benchmark-plattform.md`) |
 | Bild-Track (Diffusion) | geplant (Paket 7) |
 
@@ -80,27 +84,27 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 ## 3. Schnellstart
 
 ```powershell
-cd C:\OpenCode\AI-TestSuite
+cd C:\OpenCode\SANEBench
 
 # Backend + Modell
 C:\Users\Cheffe\Scripts\start-qwen4.cmd
 
 # Status
-.\.venv\Scripts\python.exe -m ai_testsuite models
+.\.venv\Scripts\python.exe -m sanebench models
 
 # Tests
-.\.venv\Scripts\python.exe -m ai_testsuite run --profile quick
-.\.venv\Scripts\python.exe -m ai_testsuite run --profile full
+.\.venv\Scripts\python.exe -m sanebench run --profile quick
+.\.venv\Scripts\python.exe -m sanebench run --profile full
 
 # Ergebnisse
-.\.venv\Scripts\python.exe -m ai_testsuite report --list
+.\.venv\Scripts\python.exe -m sanebench report --list
 Start-Process (Get-ChildItem results\*\dashboard.html | Sort-Object LastWriteTime | Select-Object -Last 1)
 ```
 
 ## 4. Projektstruktur
 
 ```
-ai_testsuite/        Code (studio.py, checks.py, runner.py, report.py, cli.py, config.py)
+sanebench/        Code (studio.py, checks.py, runner.py, report.py, cli.py, config.py)
 suites/              7 YAML-Testdateien
 profiles.yaml        Ladeprofile für Offload/Kontext
 docs/kb/             Wissensdatenbank (01–09, hier anfangen!)
@@ -143,6 +147,8 @@ Vollständig in [`docs/plan/roadmap.md`](docs/plan/roadmap.md). Kurzfassung:
    `--judge off|local|cloud|both`.
 7. **Community-Extensions** (Pakete 11/12): `ext install/search/rate/submit`, Temp-Jail,
    „useless"-Feedback mit 2-von-2-Regel (Community-Signal **und** objektive Item-Qualität).
+8. **Betrieb & Reichweite** (Pakete 13–16): Energie/Kosten (Wh/1k, €/1M), Determinismus-Canary,
+   Backend-Parität, englische Lokalisierung.
 
 Grundregel dabei: **Zahlen nur aus dem Core** – der Agent darf deuten, nicht bewerten.
 
@@ -176,3 +182,4 @@ Sofortmaßnahmen unabhängig davon:
 | 2026-12-05 | Plattform-Plan beschlossen: Trust/Reproduktion, Executor, Autotune, GUI, Leaderboard (`docs/plan/roadmap.md`, KB 10–11) |
 | 2026-12-05 | Benutzerhandbuch (Markdown + PDF) und `tools/build_docs.py` |
 | 2026-12-05 | Agenten-Modus + Soft-Judge (KB 12, Pakete 9/10) und Community-Extensions + „useless"-Feedback (KB 13, Pakete 11/12) |
+| 2026-12-05 | Umbenennung in **SANEBench** (Paket `sanebench`, CLI `sanebench`), Pakete 13–16 (Energie, Canary, Parität, i18n) |

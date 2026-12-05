@@ -11,7 +11,7 @@ Sprachen – umgekehrt gilt das nicht.
 
 ## Compiler-Check
 
-`ai_testsuite/checks.py::find_pbcompiler` sucht in dieser Reihenfolge:
+`sanebench/checks.py::find_pbcompiler` sucht in dieser Reihenfolge:
 
 1. `%PBCOMPILER%`
 2. `C:\Program Files\PureBasic\Compilers\pbcompiler.exe`
