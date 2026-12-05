@@ -73,6 +73,7 @@ def _env_float(name: str) -> float | None:
 def cmd_run(args) -> int:
     cats = args.categories
     limit = args.limit
+    profile_canary = 0
     if args.profile:
         prof = config.RUN_PROFILES.get(args.profile)
         if not prof:
@@ -80,6 +81,8 @@ def cmd_run(args) -> int:
             return 2
         cats = prof["categories"]
         limit = limit or prof["limit_per_suite"]
+        profile_canary = int(prof.get("canary", 0))
+    canary = args.canary if args.canary is not None else profile_canary
 
     system_watt = args.system_watt if args.system_watt is not None else _env_float("SANEBENCH_SYSTEM_WATT")
     price_kwh = args.price_kwh if args.price_kwh is not None else _env_float("SANEBENCH_PRICE_KWH")
@@ -94,6 +97,8 @@ def cmd_run(args) -> int:
         system_watt=system_watt,
         price_kwh=price_kwh,
         measure_energy=args.energy,
+        canary=canary,
+        canary_repeats=args.canary_repeats,
     )
     out = runner.save(run_obj)
     md_path, html_path = report.write_reports(run_obj.run_id)
@@ -308,6 +313,10 @@ def main(argv=None) -> int:
     sp.add_argument("--limit", type=int, help="Max. Tests pro Kategorie")
     sp.add_argument("--test", help="Kommagetrennte Test-IDs (Filter innerhalb der Kategorien)")
     sp.add_argument("--repeat", type=int, default=1, help="Versuche je Test für pass^k (Default 1)")
+    sp.add_argument("--canary", type=int, default=None,
+                    help="Determinismus-Canary: Anzahl Items (überschreibt Profilwert)")
+    sp.add_argument("--canary-repeats", type=int, default=2,
+                    help="Wiederholungen je Canary-Item (Default 2)")
     sp.add_argument("--max-tokens", type=int, help="max_tokens für alle Tests überschreiben")
     sp.add_argument("--system-watt", type=float,
                     help="Verbrauch des restlichen Systems in W (Wandmessgerät; Env: SANEBENCH_SYSTEM_WATT)")

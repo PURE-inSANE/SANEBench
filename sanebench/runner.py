@@ -11,7 +11,7 @@ from pathlib import Path
 from . import config, energy, hashes, store
 from . import exec as execmod
 from .checks import run_checks
-from .stats import pass_flags, weighted_mean, wilson_interval
+from .stats import compare_outputs, pass_flags, weighted_mean, wilson_interval
 from .studio import ChatResult, Studio, StudioError
 
 FILLER = [
@@ -320,10 +320,65 @@ def aggregate(results: list[dict]) -> dict:
     }
 
 
+def _canary_messages(test: dict) -> list[dict]:
+    messages = []
+    if test.get("system"):
+        messages.append({"role": "system", "content": test["system"]})
+    messages.append({"role": "user", "content": build_prompt(test)})
+    return messages
+
+
+def run_canary(studio: Studio, model: str, tests: list[tuple[str, dict]],
+               repeats: int) -> dict:
+    """Wiederholt die ersten Items bei temperature 0 und vergleicht die Texte.
+
+    Ergebnis ist ein Harness-Befund (`meta["canary"]`), kein Modell-Score.
+    """
+    repeats = max(1, int(repeats))
+    items: list[dict] = []
+    diff: list[dict] = []
+    deterministic = True
+    for _cat, test in tests:
+        messages = _canary_messages(test)
+        params = dict(test.get("params") or {})
+        params.setdefault("max_tokens", 400)
+        params["temperature"] = 0.0
+        stream = params.pop("stream", True)
+        samples: list[str] = []
+        try:
+            for _ in range(repeats):
+                result = studio.chat(messages, model=model, tools=test.get("tools"),
+                                     stream=stream, **params)
+                samples.append(str(result.text or ""))
+        except StudioError as exc:
+            items.append({"item": test.get("id", ""), "identical": None,
+                          "sample_a": "", "sample_b": "", "error": str(exc)})
+            continue
+        if len(samples) < 2:
+            items.append({"item": test.get("id", ""), "identical": None,
+                          "sample_a": (samples[0].strip()[:200] if samples else ""),
+                          "sample_b": "", "error": "zu wenige Wiederholungen"})
+            continue
+        a, b = samples[0], samples[1]
+        identical = compare_outputs(a, b)
+        entry = {
+            "item": test.get("id", ""),
+            "identical": identical,
+            "sample_a": a.strip()[:200],
+            "sample_b": b.strip()[:200],
+        }
+        items.append(entry)
+        if not identical:
+            deterministic = False
+            diff.append(entry)
+    return {"enabled": True, "items": items, "deterministic": deterministic, "diff": diff}
+
+
 def run(model: str, categories: list[str] | None = None, limit: int | None = None,
         max_tokens_override: int | None = None, test_ids: list[str] | None = None,
         repeats: int = 1, progress=print, system_watt: float | None = None,
-        price_kwh: float | None = None, measure_energy: bool = False) -> TestRun:
+        price_kwh: float | None = None, measure_energy: bool = False,
+        canary: int = 0, canary_repeats: int = 2) -> TestRun:
     studio = Studio()
     try:
         status = studio.status()
@@ -395,6 +450,14 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
                      f"pass@1={res['score']} pass^k={res['pass_k']} {tok:.1f} tok/s")
     finally:
         sam = sampler.stop() if sampler is not None else None
+
+    if canary > 0 and tests:
+        progress(f"Determinismus-Canary: {min(canary, len(tests))} Items × {max(1, canary_repeats)} Läufe")
+        run_obj.meta["canary"] = run_canary(
+            studio, model, tests[:canary], max(1, canary_repeats))
+        if not run_obj.meta["canary"]["deterministic"]:
+            progress(f"WARNUNG: nicht deterministisch "
+                     f"({len(run_obj.meta['canary']['diff'])} Items)")
 
     if sam is not None and sam.get("available"):
         tokens = sum(

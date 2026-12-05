@@ -29,6 +29,9 @@ python -m venv .venv
 # Nur bestimmte Kategorien
 .\.venv\Scripts\python.exe -m sanebench run --categories coding,instruction-format
 
+# Determinismus-Canary: 3 Items zweimal bei temperature 0 wiederholen
+.\.venv\Scripts\python.exe -m sanebench run --profile quick --canary 3
+
 # Modell laden (optimierte Offload-Parameter aus profiles.yaml)
 .\.venv\Scripts\python.exe -m sanebench load --profile qwen4-35b-a3b-ud-q4_k_m
 

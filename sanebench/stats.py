@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Iterable
 
 
@@ -28,6 +29,17 @@ def pass_flags(scores: Iterable[float | None]) -> tuple[float, float]:
     pass1 = sum(values) / len(values)
     passk = 1.0 if all(v >= 0.999 for v in values) else 0.0
     return (pass1, passk)
+
+
+def compare_outputs(a: str, b: str) -> bool:
+    """True, wenn sich zwei Antworten nach Whitespace-Normalisierung gleichen.
+
+    Whitespace wird kollabiert und getrimmt; echte Textabweichungen bleiben sichtbar.
+    Grundlage für den Determinismus-Canary (Harness-Befund, kein Modell-Score).
+    """
+    norm_a = re.sub(r"\s+", " ", str(a or "")).strip()
+    norm_b = re.sub(r"\s+", " ", str(b or "")).strip()
+    return norm_a == norm_b
 
 
 def weighted_mean(pairs: Iterable[tuple[float, float]]) -> float | None:

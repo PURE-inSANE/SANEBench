@@ -29,9 +29,11 @@ SUITE_FILES = {
 
 # Auflösung der Profil-Sets für `run --profile`
 RUN_PROFILES = {
-    "quick": {"categories": ["instruction-format", "coding"], "limit_per_suite": 2},
-    "full": {"categories": None, "limit_per_suite": None},
-    "smoke": {"categories": ["instruction-format"], "limit_per_suite": 1},
+    "quick": {"categories": ["instruction-format", "coding"], "limit_per_suite": 2, "canary": 0},
+    "full": {"categories": None, "limit_per_suite": None, "canary": 0},
+    "smoke": {"categories": ["instruction-format"], "limit_per_suite": 1, "canary": 0},
+    "standard": {"categories": None, "limit_per_suite": None, "canary": 2},
+    "intense": {"categories": None, "limit_per_suite": None, "canary": 5},
 }
 
 

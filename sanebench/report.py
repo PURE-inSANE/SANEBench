@@ -38,6 +38,13 @@ def build_markdown(summary: dict) -> str:
     lines.append("")
     lines.append(f"- **Modell:** `{summary['model']}`")
     lines.append(f"- **Start:** {meta.get('started', '')}")
+    canary = meta.get("canary") or {}
+    if canary:
+        if canary.get("deterministic", True):
+            lines.append("- **Determinismus:** ok")
+        else:
+            n = len(canary.get("diff") or canary.get("items") or [])
+            lines.append(f"- **WARNUNG: nicht deterministisch ({n} Items)**")
     lines.append(f"- **Offload:** Modus {inf.get('gpu_memory_mode')}, "
                  f"n_cpu_moe {inf.get('n_cpu_moe')}, Kontext {inf.get('context_length')}, "
                  f"resident {round((inf.get('resident_mib') or 0) / 1024, 1)} GB")
