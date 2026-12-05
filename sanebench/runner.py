@@ -533,7 +533,7 @@ def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: 
         return _run_agentic_attempt(studio, model, test, category, attempt, workdir)
     if threed.is_3d_item(test):
         return _run_3d_attempt(studio, test, category, attempt, workdir)
-    if category == "visual" or test.get("type") == "image":
+    if category == "visual" and str(test.get("type") or "").lower() not in ("code", "3d"):
         return _run_image_attempt(studio, test, category, attempt, workdir)
     messages = []
     if test.get("system"):
