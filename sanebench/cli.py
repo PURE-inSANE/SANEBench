@@ -207,6 +207,12 @@ def cmd_verify(args) -> int:
     return 1
 
 
+def cmd_ui(args) -> int:
+    from .ui import serve
+    serve(port=args.port, host=args.host, open_browser=not args.no_browser)
+    return 0
+
+
 def cmd_report(args) -> int:
     if args.compare:
         print(report.compare(args.compare))
@@ -263,6 +269,12 @@ def main(argv=None) -> int:
     sp = sub.add_parser("replay", help="Gespeicherte Antworten offline neu bewerten")
     sp.add_argument("--run", default="latest")
     sp.set_defaults(func=cmd_replay)
+
+    sp = sub.add_parser("ui", help="Lokale Web-Oberfläche starten")
+    sp.add_argument("--port", type=int, default=8420)
+    sp.add_argument("--host", default="127.0.0.1")
+    sp.add_argument("--no-browser", action="store_true")
+    sp.set_defaults(func=cmd_ui)
 
     sp = sub.add_parser("publish", help="Run als prüfbares Bundle packen")
     sp.add_argument("run", help="Run-ID oder 'latest'")
