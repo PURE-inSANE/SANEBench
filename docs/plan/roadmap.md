@@ -501,7 +501,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 5 | GUI Stufe 1 | Run, Fortschritt, Tabelle/Filter, Radar/Pareto | 2 |
 | 6 | Publish + Leaderboard | Bundle, Schema, CI, Pages, Trust/Reports | 3 |
 | 7 | Bild-Track | VLM-Rubric, SSIM, Betriebsmetriken | 2–3 |
-| 8 | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
+| 8 OK | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
 | 9 OK | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**) | 2–3 |
 | 10 OK | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |
 | 11 teilweise | Community-Extensions | Format/Loader, `ext`-Befehle, Temp-Jail, Warnhinweise (**nach 6**) | 2 |

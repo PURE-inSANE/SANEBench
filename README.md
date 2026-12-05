@@ -44,6 +44,9 @@ python -m venv .venv
 # Report + Dashboard neu bauen
 .\.venv\Scripts\python.exe -m sanebench report --run latest
 
+# Lokale Web-UI: Läufe, Setup, Autotune, Publish
+.\.venv\Scripts\python.exe -m sanebench ui --port 8420
+
 # Agenten-Anleitung für OpenCode, Claude Code, Codex (Text/JSON/Plan)
 .\.venv\Scripts\python.exe -m sanebench agent
 .\.venv\Scripts\python.exe -m sanebench agent --json
@@ -57,6 +60,12 @@ python -m venv .venv
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
+
+Die lokale Web-UI (`sanebench ui`, bindet standardmäßig nur an `127.0.0.1`) zeigt unter `/` die
+Läufe mit Filter, unter `/setup` Hardware, aktives Modell samt Offload, Werkzeugstatus und Pfade,
+unter `/autotune` die gemessenen Ladekonfigurationen aus `results/autotune.json` (Button „Neu
+messen“ startet einen quick-Lauf) und unter `/publish` den Bundle-Export je Lauf. Dieselben Daten
+sind als JSON unter `/api/...` verfügbar; zusätzliche Abhängigkeiten sind nicht nötig.
 
 ## Dokumentation
 

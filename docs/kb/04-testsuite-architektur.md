@@ -32,6 +32,7 @@ suites/*.yaml ──► config.load_suite ──► runner.collect_tests ──�
 | `bundle.py` | Ergebnis-Bundle packen und Hashes prüfen | `build_bundle`, `verify_bundle` |
 | `autotune.py` | Kandidaten, Messung, Cache | `tune`, `build_candidates` |
 | `cli.py` | `models`, `load`, `run`, `replay`, `autotune`, `publish`, `verify`, `report` | `main(argv)` |
+| `ui.py` | Lokale Web-UI: Läufe, Setup, Autotune, Publish; JSON-API, nur Standardbibliothek | `serve`, `Handler` |
 
 ## Ergebnisformat
 
@@ -88,3 +89,26 @@ Check-Änderungen nachvollziehbar bleiben.
 
 Die Check-Engine ist ohne Netz und Modell testbar (`tests/test_checks.py`, 11 Fälle).
 Der Runner selbst braucht ein laufendes Studio – dafür gibt es `--profile smoke` (1 Test).
+
+## Web-UI (`sanebench ui`, Paket 8)
+
+Reine Standardbibliothek (`http.server`, kein FastAPI/Flask). Standardbindung ist `127.0.0.1`.
+Aus der URL werden nur Run-IDs übernommen und gegen `^[A-Za-z0-9._-]+$` geprüft; alles andere
+liefert einen JSON-Fehler. Es gibt keine Shell-Aufrufe.
+
+Seiten: `/` (Läufe mit Filter), `/run/<id>` (Drilldown), `/setup` (Hardware, aktives Modell +
+Offload, Werkzeuge, Pfade), `/autotune` (Kandidaten aus `results/autotune.json`, Sieger markiert)
+und `/publish` (Bundle-Export je Lauf).
+
+| Endpunkt | Zweck |
+|---|---|
+| `GET /api/runs` | Läufe aus dem SQLite-Index |
+| `GET /api/setup` | Setup-Daten; `studio.ok=false`, wenn Studio nicht erreichbar ist |
+| `GET /api/autotune` | Cache-Einträge + Thread-Status |
+| `GET /api/autotune/status` | `{running, started, log}` |
+| `POST /api/autotune/run` | startet `autotune.tune(quick=True, force=True)` im Thread |
+| `POST /api/publish/<run_id>` | `bundle.build_bundle` + `verify_bundle`, Pfad und Prüfergebnis |
+
+Fehler kommen immer als `{"error": "..."}` mit Status 4xx/5xx, nie als Traceback. Der laufende
+Autotune teilt einen globalen, per `threading.Lock` geschützten Zustand. `tests/test_ui.py`
+startet den Server auf Port 0 und prüft Seiten, API, Studio-Ausfall und Pfad-Validierung.
