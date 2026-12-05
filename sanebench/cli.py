@@ -522,6 +522,103 @@ def cmd_ext_status(args) -> int:
     return 0
 
 
+def cmd_ext_search(args) -> int:
+    """Registry-Einträge tabellarisch anzeigen."""
+    from . import registry
+
+    try:
+        index = registry.load_index(args.index)
+    except registry.RegistryError as exc:
+        print(f"Registry-Fehler: {exc}")
+        return 2
+    rows = registry.search(index, args.query or "")
+    id_w = max([len("Extension")] + [len(r["id"]) for r in rows])
+    ver_w = max([len("Version")] + [len(str(r["version"])) for r in rows])
+    lic_w = max([len("Lizenz")] + [len(str(r["license"])) for r in rows])
+    print(f"{'Extension':<{id_w}}  {'Version':<{ver_w}}  "
+          f"{'Lizenz':<{lic_w}}  exec")
+    print(f"{'-' * id_w}  {'-' * ver_w}  {'-' * lic_w}  ----")
+    for row in rows:
+        exec_ = "ja" if (row.get("safety") or {}).get("exec") else "nein"
+        print(f"{row['id']:<{id_w}}  {str(row['version']):<{ver_w}}  "
+              f"{str(row['license']):<{lic_w}}  {exec_}")
+    if not rows:
+        print("(keine Einträge gefunden)")
+    return 0
+
+
+def cmd_ext_install(args) -> int:
+    """Extension aus Registry-ID, ZIP-URL oder Ordner installieren."""
+    from . import registry
+
+    index = None
+    target = args.target
+    if not target.lower().startswith(("http://", "https://")) \
+            and not Path(target).exists():
+        try:
+            index = registry.load_index(args.index)
+        except registry.RegistryError as exc:
+            print(f"Registry-Fehler: {exc}")
+            return 2
+    result = registry.install(target, Path(args.root), index=index)
+    if not result.get("ok"):
+        print(f"Installation fehlgeschlagen: {result.get('error')}")
+        return 1
+    print(f"Installiert: {result['id']} {result['version']}")
+    print(f"Pfad: {result['path']}")
+    print(f"SHA-256: {result['sha256']}")
+    safety = result.get("safety") or {}
+    if safety.get("exec"):
+        if args.allow_untrusted:
+            print("exec-Items: freigegeben (--allow-untrusted); Code vorher prüfen.")
+        else:
+            print("WARNUNG: Extension enthält exec-Items. Ausführung nur mit "
+                  "--allow-untrusted.")
+    if safety.get("network"):
+        print("WARNUNG: Extension erklärt Netzwerkbedarf.")
+    return 0
+
+
+def cmd_ext_submit(args) -> int:
+    """Registry-Eintrag als JSON für einen PR ausgeben."""
+    from . import extensions as extmod
+    from . import registry
+
+    try:
+        entry = registry.submit_entry(Path(args.path), args.description or "")
+    except (registry.RegistryError, extmod.ExtensionError) as exc:
+        print(f"Einreichen fehlgeschlagen: {exc}")
+        return 2
+    print(json.dumps(entry, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_ext_verify_index(args) -> int:
+    """Alle Registry-Einträge gegen installierte Ordner prüfen."""
+    from . import registry
+
+    try:
+        index = registry.load_index(args.index)
+    except registry.RegistryError as exc:
+        print(f"Registry-Fehler: {exc}")
+        return 2
+    failures = 0
+    installed = 0
+    for entry in index["extensions"]:
+        result = registry.verify_entry(entry, Path(args.root))
+        if not result.get("installed"):
+            print(f"SKIP    {result['id']} (nicht installiert)")
+            continue
+        installed += 1
+        if result.get("ok"):
+            print(f"OK      {result['id']} {result['version']}")
+        else:
+            failures += 1
+            print(f"FEHLER  {result['id']}: {result.get('error')}")
+    print(f"{installed} installiert geprüft, {failures} Abweichung(en)")
+    return 1 if failures else 0
+
+
 def cmd_report(args) -> int:
     if args.compare:
         print(report.compare(args.compare))
@@ -698,6 +795,34 @@ def main(argv=None) -> int:
     sel.add_argument("ext", help="Extension-ID, z. B. autor/name")
     sel.add_argument("item", nargs="?", help="optional: einzelne Item-ID")
     sel.set_defaults(func=cmd_ext_status)
+
+    sel = extsub.add_parser("search", help="Registry durchsuchen")
+    sel.add_argument("query", nargs="?", default="", help="Filter für id/description")
+    sel.add_argument("--index", default="registry/index.json",
+                     help="Registry-Index (Pfad oder URL; Default: registry/index.json)")
+    sel.set_defaults(func=cmd_ext_search)
+
+    sel = extsub.add_parser("install", help="Extension installieren")
+    sel.add_argument("target", help="Registry-ID, HTTP(S)-ZIP-URL oder lokaler Ordner")
+    sel.add_argument("--index", default="registry/index.json",
+                     help="Registry-Index (Pfad oder URL; Default: registry/index.json)")
+    sel.add_argument("--root", default=str(config.EXTENSIONS_DIR),
+                     help="Zielverzeichnis (Default: extensions/)")
+    sel.add_argument("--allow-untrusted", action="store_true",
+                     help="exec-Hinweis bestätigen (Installation selbst ist immer erlaubt)")
+    sel.set_defaults(func=cmd_ext_install)
+
+    sel = extsub.add_parser("submit", help="Registry-Eintrag für einen PR ausgeben")
+    sel.add_argument("path", help="Extension-Verzeichnis")
+    sel.add_argument("--description", default="", help="Beschreibung für den Eintrag")
+    sel.set_defaults(func=cmd_ext_submit)
+
+    sel = extsub.add_parser("verify-index", help="Registry gegen installierte Ordner prüfen")
+    sel.add_argument("--index", default="registry/index.json",
+                     help="Registry-Index (Pfad oder URL; Default: registry/index.json)")
+    sel.add_argument("--root", default=str(config.EXTENSIONS_DIR),
+                     help="Installationsverzeichnis (Default: extensions/)")
+    sel.set_defaults(func=cmd_ext_verify_index)
 
     args = p.parse_args(argv)
     i18n.set_language(args.lang)

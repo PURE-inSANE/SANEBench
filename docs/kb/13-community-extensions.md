@@ -1,7 +1,8 @@
 # 13 – Community-Extensions und Feedback
 
-Stand: 2026-12-05 · Status: **Kern umgesetzt (Paket 11): Format, Loader, `ext`-Befehle;
-Feedback umgesetzt (Paket 12): Stimmen, `ext rate/status`, 2-von-2-Regel; Registry offen**
+Stand: 2026-12-05 · Status: **Kern umgesetzt (Paket 11): Format, Loader, `ext`-Befehle,
+Registry/Install/Submit umgesetzt (Paket 11); Feedback umgesetzt (Paket 12): Stimmen,
+`ext rate/status`, 2-von-2-Regel**
 
 Nutzer reichen eigene Tests ein, andere laden und bewerten sie. Daraus können populäre
 Community-Tests entstehen – **ohne** die Vergleichbarkeit der Core-Suite zu zerstören.
@@ -60,7 +61,7 @@ Extensions dürfen Code kompilieren und ausführen – das ist ein Supply-Chain-
 |---|---|
 | Schadcode im Exec-Item | Temp-Jail, Timeout, kein Netzwerk, nur Interpreter aus `tools.yaml` |
 | Prompt-Injection | Prompts sind Daten; Reports zitieren sie, führen sie nie aus |
-| Zip-Bomb / Größe | 10 MB Limit, Datei- und Item-Anzahl begrenzt |
+| Zip-Bomb / Größe | 20 MB entpackt, max. 200 Dateien, keine Symlinks/absoluten Pfade |
 | Fremde Binaries | nicht erlaubt (nur Quelltext/Prompts/Fixtures) |
 | Unbekannter Autor | `--allow-untrusted` notwendig, Warnung im Report |
 | Lizenzverstoß | `license` ist Manifestpflicht, Prüfung bei der Kuratierung |
@@ -71,11 +72,12 @@ Prompts-only-Extensions (ohne `exec`) laufen ohne Sonderfreigabe, weil sie nur T
 
 ```bash
 sanebench ext search purebasic
-sanebench ext install <id> --allow-untrusted
+sanebench ext install <id|url|ordner> --allow-untrusted
 sanebench run --extensions curated|all|none
 sanebench ext rate <ext-id> <item-id> --vote useful|useless|broken|unfair
 sanebench ext status <ext-id> [item-id]
 sanebench ext submit <pfad>          # PR gegen die Registry
+sanebench ext verify-index           # installierte Ordner gegen Registry prüfen
 ```
 
 ## 6. Feedback: „useless test" als Sensor, nicht als Richter
@@ -164,4 +166,54 @@ sanebench run --extensions example/purebasic-hello --allow-untrusted
 ```
 
 Beispiel: `extensions/example/purebasic-hello/` (Hallo-Konsole, `exec_compile` +
-`exec_stdout`). Offen: Registry/Index, Install/Submit (Abschnitte 2, 5).
+`exec_stdout`).
+
+## 10. Registry, Installation und Einreichen (umgesetzt, Paket 11)
+
+Die Registry ist eine **statische** Datei `registry/index.json` (später über GitHub Pages/raw
+ausgeliefert). Es gibt keinen Serverbetrieb und keinen dynamischen Import.
+
+```json
+{
+  "schema_version": 1,
+  "extensions": [{
+    "id": "example/purebasic-hello",
+    "version": "0.1.0",
+    "license": "MIT",
+    "author": "SANEBench",
+    "description": "Minimales Beispiel …",
+    "url": "extensions/example/purebasic-hello",
+    "sha256": "…",
+    "safety": {"exec": true, "network": false}
+  }]
+}
+```
+
+| Befehl | Wirkung |
+|---|---|
+| `ext search [query] [--index …]` | Tabelle `id`, `version`, `license`, `exec` |
+| `ext install <id\|url\|ordner>` | installiert nach `extensions/<autor>/<name>`, druckt Pfad + Hash |
+| `ext submit <pfad>` | gibt JSON-Eintrag inkl. Hash/safety auf stdout aus (für PR) |
+| `ext verify-index` | prüft installierte Ordner gegen alle Einträge, Exit 1 bei Abweichung |
+
+**Hash:** `extension_digest()` (in `sanebench/extensions.py`) schreibt alle Dateien sortiert
+als deterministisches ZIP (fester Zeitstempel, ohne Kompression) und bildet SHA-256 darüber.
+Zeitstempel und Dateisystem-Reihenfolge ändern den Hash nicht; jede Inhaltsänderung schon.
+
+**Installation aus ZIP** (`sanebench/registry.py`) prüft vor dem Entpacken: keine absoluten
+Pfade, kein `..`, keine Laufwerksbuchstaben/`:`-Pfade, keine Symlinks, keine Verschlüsselung,
+max. 20 MB entpackt und max. 200 Dateien. Ein gemeinsamer Top-Level-Ordner (GitHub-ZIP) wird
+entfernt. Erst nach erfolgreicher `extensions.load_extension`-Validierung wandert der Ordner
+an seinen Zielpfad; sonst bleibt nichts zurück. Bei Registry-IDs werden zusätzlich Version und
+SHA-256 gegen den Eintrag geprüft. `--allow-untrusted` bestätigt nur den exec-Hinweis – die
+Installation selbst ist immer erlaubt, ausgeführt wird ohne Freigabe nichts.
+
+**Workflow für einen PR**
+
+1. Extension unter `extensions/<autor>/<name>/` anlegen und `ext validate` ausführen.
+2. `sanebench ext submit extensions/<autor>/<name> --description "…"` → JSON.
+3. Eintrag in `extensions` von `registry/index.json` einsortiert einfügen.
+4. `sanebench ext install <id>` in einem frischen `--root` testen und
+   `sanebench ext verify-index` laufen lassen.
+5. PR mit Manifest, Items, Lizenz und dem neuen Index-Eintrag stellen; Review prüft Inhalt,
+   Eindeutigkeit und Lizenz. Kein Server, keine automatische Veröffentlichung.

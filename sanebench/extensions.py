@@ -12,7 +12,10 @@ Harte Regeln:
 """
 from __future__ import annotations
 
+import hashlib
+import io
 import re
+import zipfile
 from pathlib import Path
 
 import yaml
@@ -22,6 +25,9 @@ from . import config
 MANIFEST_NAME = "manifest.yaml"
 MAX_ITEMS = 20
 MAX_ITEM_FILE_BYTES = 1_000_000
+DIGEST_SKIP_DIRS = {"__pycache__", ".git", ".pytest_cache"}
+DIGEST_SKIP_SUFFIXES = {".pyc", ".pyo"}
+DIGEST_SKIP_NAMES = {".DS_Store"}
 
 ID_RE = re.compile(r"^[a-z0-9._-]+/[a-z0-9._-]+$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -48,6 +54,49 @@ def _read_yaml(path: Path):
         raise ExtensionError(f"{path.name}: YAML nicht lesbar: {exc}") from exc
     except OSError as exc:
         raise ExtensionError(f"{path.name}: nicht lesbar: {exc}") from exc
+
+
+# --------------------------------------------------------------------------
+# Deterministischer Digest (Registry)
+# --------------------------------------------------------------------------
+def _digest_files(base: Path) -> list[tuple[str, bytes]]:
+    """Alle relevanten Dateien als (POSIX-Pfad, Bytes), sortiert nach Pfad."""
+    base = Path(base)
+    if not base.is_dir():
+        raise ExtensionError(f"{base}: Verzeichnis nicht gefunden")
+    files: list[tuple[str, bytes]] = []
+    for path in base.rglob("*"):
+        rel = path.relative_to(base)
+        if any(part in DIGEST_SKIP_DIRS for part in rel.parts):
+            continue
+        if path.is_symlink() or not path.is_file():
+            continue
+        if path.suffix.lower() in DIGEST_SKIP_SUFFIXES or path.name in DIGEST_SKIP_NAMES:
+            continue
+        try:
+            files.append((rel.as_posix(), path.read_bytes()))
+        except OSError as exc:
+            raise ExtensionError(f"{rel.as_posix()}: nicht lesbar: {exc}") from exc
+    files.sort(key=lambda item: item[0])
+    return files
+
+
+def extension_digest(path: Path) -> str:
+    """SHA-256 über eine deterministische ZIP-Repräsentation des Ordners.
+
+    Dateien werden nach POSIX-Pfad sortiert, mit festem Zeitstempel und ohne
+    Kompression in ein ZIP geschrieben. Derselbe Ordner liefert damit immer
+    denselben Hash, unabhängig von Zeitstempeln und Dateisystem-Reihenfolge.
+    """
+    files = _digest_files(Path(path))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_STORED) as zf:
+        for rel, data in files:
+            info = zipfile.ZipInfo(rel, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, data)
+    return hashlib.sha256(buf.getvalue()).hexdigest()
 
 
 # --------------------------------------------------------------------------

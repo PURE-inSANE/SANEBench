@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "extensions": [
+    {
+      "id": "example/purebasic-hello",
+      "version": "0.1.0",
+      "license": "MIT",
+      "author": "SANEBench",
+      "description": "Minimales Beispiel: kompiliert ein PureBasic-Hallo-Programm und prüft die Konsolenausgabe.",
+      "url": "extensions/example/purebasic-hello",
+      "sha256": "fe2195f13c171c40db1c0d5f3439b712e31188a0849a343b65b56be8c8167316",
+      "safety": {
+        "exec": true,
+        "network": false
+      }
+    }
+  ]
+}

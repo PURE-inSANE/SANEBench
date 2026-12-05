@@ -54,12 +54,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m sanebench agent
 .\.venv\Scripts\python.exe -m sanebench agent --json
 
-# Community-Extensions: anzeigen, prüfen, ausführen, bewerten
+# Community-Extensions: Registry, Installation, Einreichen, Bewerten
 .\.venv\Scripts\python.exe -m sanebench ext list
+.\.venv\Scripts\python.exe -m sanebench ext search purebasic
+.\.venv\Scripts\python.exe -m sanebench ext install example/purebasic-hello --allow-untrusted
+.\.venv\Scripts\python.exe -m sanebench ext install https://example.org/demo.zip
 .\.venv\Scripts\python.exe -m sanebench ext validate extensions/example/purebasic-hello
 .\.venv\Scripts\python.exe -m sanebench run --extensions example/purebasic-hello --allow-untrusted
 .\.venv\Scripts\python.exe -m sanebench ext rate example/purebasic-hello example.purebasic-hello.hello --vote useful
 .\.venv\Scripts\python.exe -m sanebench ext status example/purebasic-hello
+.\.venv\Scripts\python.exe -m sanebench ext submit extensions/example/purebasic-hello --description "Hallo-Konsole"
+.\.venv\Scripts\python.exe -m sanebench ext verify-index
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
@@ -104,6 +109,7 @@ docs/kb/           Wissensdatenbank (Einstieg: docs/kb/README.md)
 docs/plan/         Ausbauplan (roadmap.md)
 results/           Messläufe (nicht versioniert)
 extensions/        Community-Extensions (Manifest + Items, getrennt vom Core-Score)
+registry/          Statische Registry (index.json mit IDs, URLs und SHA-256)
 ```
 
 Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes), `leaderboard` (statisch für
@@ -119,9 +125,9 @@ ansprechen; Studio bleibt der Default:
 ```
 
 Geplant: `sweep`; der Bild-Track (`image`) ist vorbereitet, braucht aber ein installiertes
-Diffusionsmodell. Community-Extensions (`ext`) sind als Kern umgesetzt
-(Format, Loader, `ext list/validate/rate/status`, `run --extensions`, 2-von-2-Regel);
-die Registry folgt.
+Diffusionsmodell. Community-Extensions (`ext`) sind umgesetzt: Format/Loader,
+`ext list/validate/rate/status`, statische Registry (`ext search/install/submit/verify-index`),
+`run --extensions` und 2-von-2-Regel.
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 
 Übergabe und Projektstatus: **[HandOver.md](HandOver.md)**

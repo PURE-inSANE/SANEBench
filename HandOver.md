@@ -19,7 +19,7 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 
 ## 2. Aktueller Stand
 
-Stand 2026-12-05: **111 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API getestet.
+Stand 2026-12-05: **144 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API getestet.
 
 | Paket | Status |
 |---|---|
@@ -32,7 +32,7 @@ Stand 2026-12-05: **111 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 | 8 GUI Stufe 2 (Setup, Autotune, Publish, API) | fertig |
 | 9 Agenten-Modus (AGENTS.md, Skill, agent, Review-Schema) | fertig |
 | 10 Soft-Judge (Rubric, Stichprobe, soft_score) | fertig |
-| 11 Extensions (Manifest, Loader, ext-Befehle) | Kern fertig; Registry offen |
+| 11 Extensions (Manifest, Loader, Registry, Install/Submit) | fertig (Registry statisch, Install/Submit) |
 | 12 Extension-Feedback (Votes, 2-von-2) | fertig |
 | 13 Energie/Kosten (GPU+System, Wh, EUR) | fertig |
 | 14 Determinismus-Canary | fertig |
@@ -43,7 +43,7 @@ Stand 2026-12-05: **111 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 
 ### Verifikation (letzter Durchgang)
 
-- `unittest discover`: 103 Tests OK
+- `unittest discover`: 144 Tests OK
 - `models`, `estimate`, `agent --json`, `backends --probe`, `ext list` laufen
 - gefunden und behoben: `backends.probe` wertete HTTP 401 als „nicht erreichbar" (Commit `f0f0700`)
 - offener Punkt: `run.progress` ist im Katalog, der Runner nutzt es noch nicht
