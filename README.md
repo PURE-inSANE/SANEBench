@@ -205,3 +205,13 @@ zuletzt als Integrator. Der integrierte Text läuft anschließend durch dieselbe
 Einzel-Item. Plan, Runden, Calls und Tokens stehen in `summary.json` unter `agentic`, fließen aber
 **nicht** in Score oder `overall` ein. Ohne gültigen Plan greift nach einem Reparaturversuch ein
 degradierter Fallback (eine Subtask = Gesamtaufgabe). Kein rekursiver Agent, keine Tools, kein Netz.
+
+Für kleine/langsame Modelle lassen sich harte Budgets direkt am Item setzen (Defaults: 900 s,
+12 Calls, 60000 Tokens, 48000 Kontext-Tokens, 2 identische Antworten):
+
+```yaml
+agentic: {deadline_s: 300, max_calls: 6}
+```
+
+Ein Stopp vor der Integration wird als `skipped` mit `skip_reason: agentic:<reason>` gewertet,
+nicht als Score 0. Details: `docs/kb/12-agenten-modus.md` §6.1.

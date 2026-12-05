@@ -97,6 +97,53 @@ Plan (JSON, 2–4 Subtasks)
 | Fehler | pro Schritt gesammelt (`errors[]`), nie geworfen; Integration läuft mit den übrigen Beiträgen |
 | Grenzen | kein rekursiver Agent, keine Tool-Aufrufe, keine Datei-/Shell-/Netzaktion, nur Chat-Delegation |
 
+### 6.1 Harte Budgets
+
+Kleine oder langsame Modelle können sich im Agentic-Lauf „totlaufen“. Deshalb prüft der Kern
+**vor jedem Chat-Aufruf** Obergrenzen; ein weiterer Aufruf findet nach dem Stopp nicht statt.
+Alle Zahlen stammen aus der Uhr (`time.monotonic`) oder aus gemeldeten `usage`-Werten – es wird
+nichts geschätzt.
+
+| Feld | Default | Prüfung vor dem Aufruf |
+|---|---:|---|
+| `deadline_s` | 900 | Wanduhr seit Laufstart > Limit (`null` schaltet sie ab) |
+| `max_calls` | 12 | Anzahl der Chat-Aufrufe ≥ Limit |
+| `max_total_tokens` | 60000 | Summe `usage.total_tokens` (sonst prompt+completion) > Limit |
+| `max_context_tokens` | 48000 | gemeldete `prompt_tokens` des letzten Aufrufs > Limit |
+| `stalled_after` | 2 | derselbe normalisierte Antworttext (Whitespace kollabiert) so oft in Folge |
+
+Ergebnis je Versuch (zusätzlich zu `calls`, `usage`, `rounds`):
+
+| Feld | Bedeutung |
+|---|---|
+| `stopped_reason` | `deadline` \| `max_calls` \| `max_tokens` \| `max_context` \| `stalled` \| `null` (normal) |
+| `stopped_at` | Schritt, an dem abgebrochen wurde: `plan`, `worker:<id>`, `integration`, `repair:<n>` |
+| `elapsed_s` | verstrichene Wanduhr bis zum Ende des Agentic-Teils |
+| `tokens_total` | Summe der gemeldeten Usage |
+| `remaining_budget` | abgeleitete Restwerte (`deadline_s`, `calls`, `tokens`, `context_tokens`) |
+| `error` | bei Stopp `agentic:<reason> (<step>)`, sonst gesammelte Schrittfehler |
+
+**Statusmodell:** Endet der Lauf **vor** der Integration, gibt es keinen bewertbaren Text. Das
+Item wird dann `skipped` mit `skip_reason = agentic:<reason>` und bleibt aus `scored`/`overall`
+heraus; `errors` zählt +1. Ein stiller Score 0 würde das Modell für ein Budget verantwortlich
+machen, das der Harness gesetzt hat. Existiert bereits ein `final_text` (Stopp nach der
+Integration, z. B. in einer Reparaturrunde), laufen die normalen Checks und bewerten dieses
+Teilergebnis; `stopped_reason` bleibt im Ergebnis sichtbar.
+
+Beispiel für ein schwaches Modell (Item-Feld, keine CLI-Flags):
+
+```yaml
+agentic:
+  max_subtasks: 2
+  max_rounds: 1
+  max_tokens: 3000
+  deadline_s: 300
+  max_calls: 6
+  max_total_tokens: 30000
+  max_context_tokens: 24000
+  stalled_after: 2
+```
+
 Beispiel: `voxel-pagoda-agentic` in `suites/visual_code.yaml` (Kategorie `visual`, Exec PureBasic)
 nutzt dieselbe Voxel-Pagode wie `voxel-pagoda-purebasic`. `run --categories visual --test
 voxel-pagoda-agentic` führt nur dieses Item aus.

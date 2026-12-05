@@ -366,35 +366,63 @@ def _agentic_chat_adapter(studio: Studio, model: str, model_info: dict | None):
     return _chat
 
 
+def _agentic_int(cfg: dict, key: str, default: int, minimum: int = 1) -> int:
+    try:
+        return max(minimum, int(cfg.get(key, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _agentic_deadline(cfg: dict) -> float | None:
+    """``deadline_s`` aus dem Item; ``null`` schaltet die Wanduhr ab."""
+    if "deadline_s" not in cfg:
+        return agenticmod.DEFAULT_DEADLINE_S
+    value = cfg.get("deadline_s")
+    if value is None:
+        return None
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return agenticmod.DEFAULT_DEADLINE_S
+
+
 def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
                          attempt: int, workdir: Path | None) -> dict:
     """Orchestrator/Worker-Lauf; das Ergebnis geht durch die normalen Checks."""
     started = time.time()
     cfg = _agentic_config(test) or {}
     params = dict(test.get("params") or {})
-    try:
-        max_subtasks = max(1, int(cfg.get("max_subtasks", 3)))
-    except (TypeError, ValueError):
-        max_subtasks = 3
-    try:
-        max_rounds = max(1, int(cfg.get("max_rounds", 2)))
-    except (TypeError, ValueError):
-        max_rounds = 2
+    max_subtasks = _agentic_int(cfg, "max_subtasks", 3)
+    max_rounds = _agentic_int(cfg, "max_rounds", 2)
     try:
         max_tokens = max(1, int(cfg.get("max_tokens") or params.get("max_tokens") or 4096))
     except (TypeError, ValueError):
         max_tokens = 4096
+    deadline_s = _agentic_deadline(cfg)
+    max_calls = _agentic_int(cfg, "max_calls", agenticmod.DEFAULT_MAX_CALLS)
+    max_total_tokens = _agentic_int(cfg, "max_total_tokens",
+                                    agenticmod.DEFAULT_MAX_TOTAL_TOKENS)
+    max_context_tokens = _agentic_int(cfg, "max_context_tokens",
+                                      agenticmod.DEFAULT_MAX_CONTEXT_TOKENS)
+    stalled_after = _agentic_int(cfg, "stalled_after",
+                                 agenticmod.DEFAULT_STALLED_AFTER, minimum=0)
 
     task = build_prompt(test)
     item = {**test, "prompt": task}
     chat = _agentic_chat_adapter(studio, model, test.get("_model_info"))
     outcome = agenticmod.run_agentic(
         chat, item, max_subtasks=max_subtasks, max_rounds=max_rounds,
-        max_tokens=max_tokens)
+        max_tokens=max_tokens, deadline_s=deadline_s, max_calls=max_calls,
+        max_total_tokens=max_total_tokens,
+        max_context_tokens=max_context_tokens, stalled_after=stalled_after)
 
     final_text = str(outcome.get("final_text") or "")
     usage = dict(outcome.get("usage") or {})
     result = ChatResult(text=final_text, usage=usage)
+    stopped_reason = outcome.get("stopped_reason")
+    # Abbruch vor der Integration: kein stiller Score 0, sondern skipped.
+    skip_reason = (f"agentic:{stopped_reason}"
+                   if stopped_reason and not final_text.strip() else None)
     error = None if final_text.strip() else (outcome.get("error")
                                              or "Agentic-Lauf ohne Ergebnis")
     exec_result = None
@@ -431,6 +459,8 @@ def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
         "score": score,
         "error": error,
         "duration_s": round(time.time() - started, 2),
+        "skipped": bool(skip_reason),
+        "skip_reason": skip_reason,
         "agentic": {
             "plan": outcome.get("plan") or {"subtasks": []},
             "workers": outcome.get("workers") or [],
@@ -440,6 +470,18 @@ def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
             "tokens": completion,
             "degraded": bool(outcome.get("degraded")),
             "errors": outcome.get("errors") or [],
+            "stopped_reason": stopped_reason,
+            "stopped_at": outcome.get("stopped_at"),
+            "elapsed_s": outcome.get("elapsed_s"),
+            "tokens_total": outcome.get("tokens_total", sum(usage.values())),
+            "remaining_budget": outcome.get("remaining_budget") or {},
+            "budgets": {
+                "deadline_s": deadline_s,
+                "max_calls": max_calls,
+                "max_total_tokens": max_total_tokens,
+                "max_context_tokens": max_context_tokens,
+                "stalled_after": stalled_after,
+            },
         },
     }
 
@@ -542,12 +584,17 @@ def run_test(studio: Studio, model: str, test: dict, category: str, repeats: int
     }
     runs = [a["agentic"] for a in attempts if a.get("agentic")]
     if runs:
+        stopped = next((r for r in runs if r.get("stopped_reason")), None)
         test_result["agentic"] = {
             "runs": runs,
             "calls": sum(int(r.get("calls") or 0) for r in runs),
             "tokens": sum(int(r.get("tokens") or 0) for r in runs),
             "rounds": [r.get("rounds", 0) for r in runs],
             "degraded": any(r.get("degraded") for r in runs),
+            "stopped_reason": stopped.get("stopped_reason") if stopped else None,
+            "stopped_at": stopped.get("stopped_at") if stopped else None,
+            "elapsed_s": round(sum(float(r.get("elapsed_s") or 0) for r in runs), 3),
+            "tokens_total": sum(int(r.get("tokens_total") or 0) for r in runs),
         }
     return test_result
 
@@ -921,6 +968,10 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
             "items": len(agentic_runs),
             "calls": sum(int(a.get("calls") or 0) for a in agentic_runs),
             "tokens": sum(int(a.get("tokens") or 0) for a in agentic_runs),
+            "stopped": sum(1 for a in agentic_runs
+                           if a.get("stopped_reason")
+                           or any(r.get("stopped_reason")
+                                  for r in (a.get("runs") or []))),
         }
 
     if canary > 0 and tests:

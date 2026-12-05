@@ -55,6 +55,28 @@ def soft_cell(entry) -> str:
     return " · ".join(parts) if parts else "–"
 
 
+def stopped_cell(result: dict) -> str | None:
+    """Kurzer Stopp-Hinweis zu einem Item (``Stopp: deadline (worker)``)."""
+    agentic = result.get("agentic")
+    reason = None
+    step = None
+    if isinstance(agentic, dict):
+        reason = agentic.get("stopped_reason")
+        step = agentic.get("stopped_at")
+        if not reason:
+            for run in agentic.get("runs") or []:
+                if isinstance(run, dict) and run.get("stopped_reason"):
+                    reason = run.get("stopped_reason")
+                    step = run.get("stopped_at")
+                    break
+    if reason:
+        return f"Stopp: {reason}" + (f" ({step})" if step else "")
+    skip_reason = str(result.get("skip_reason") or "")
+    if result.get("skipped") and skip_reason.startswith("agentic:"):
+        return f"Stopp: {skip_reason}"
+    return None
+
+
 def build_markdown(summary: dict) -> str:
     meta = summary.get("meta", {})
     inf = meta.get("inference", {}) or {}
@@ -131,13 +153,21 @@ def build_markdown(summary: dict) -> str:
     lines.append("")
     soft = summary.get("soft") or {}
     soft_items = soft.get("items") or {}
+    results = summary.get("results", [])
+    has_stop = any(stopped_cell(r) for r in results)
+    cols = ["Kategorie", "Test", "pass@1", "pass^k", "tok/s", "TTFT", "Tok", "Dauer"]
+    align = ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:"]
     if soft_items:
-        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Tok | Dauer | soft | Checks |")
-        lines.append("|---|---|---:|---:|---:|---:|---:|---:|---|---|")
-    else:
-        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Tok | Dauer | Checks |")
-        lines.append("|---|---|---:|---:|---:|---:|---:|---:|---|")
-    for r in summary.get("results", []):
+        cols.append("soft")
+        align.append("---")
+    if has_stop:
+        cols.append("Stopp")
+        align.append("---")
+    cols.append("Checks")
+    align.append("---")
+    lines.append("| " + " | ".join(cols) + " |")
+    lines.append("|" + "|".join(align) + "|")
+    for r in results:
         ttft = r.get("ttft_s")
         item_usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
         tok = item_usage.get("completion_tokens")
@@ -148,19 +178,17 @@ def build_markdown(summary: dict) -> str:
             f"{'✓' if c['passed'] else ('–' if c['skipped'] else '✗')} {c['check']}"
             for c in r.get("checks", [])
         )
+        cells = [
+            str(r["category"]), str(r["id"]), _fmt_pct(r.get("score")),
+            _fmt_pct(r.get("pass_k")), f"{r.get('tok_per_s', 0) or 0:.1f}",
+            "–" if ttft is None else f"{ttft*1000:.0f} ms", tok_text, dauer_text,
+        ]
         if soft_items:
-            lines.append(
-                f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | "
-                f"{_fmt_pct(r.get('pass_k'))} | {r.get('tok_per_s', 0) or 0:.1f} | "
-                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {tok_text} | {dauer_text} | "
-                f"{soft_cell(soft_items.get(r['id'], {}))} | {checks} |"
-            )
-        else:
-            lines.append(
-                f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | "
-                f"{_fmt_pct(r.get('pass_k'))} | {r.get('tok_per_s', 0) or 0:.1f} | "
-                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {tok_text} | {dauer_text} | {checks} |"
-            )
+            cells.append(soft_cell(soft_items.get(r["id"], {})))
+        if has_stop:
+            cells.append(stopped_cell(r) or "–")
+        cells.append(checks)
+        lines.append("| " + " | ".join(cells) + " |")
     if soft_items:
         lines.append("")
         lines.append("## Soft-Judge (optional, nicht im Gesamtwert)")
@@ -256,7 +284,7 @@ DASHBOARD_TEMPLATE = """<!doctype html>
 <h2>Tests</h2>
 <p><input id="q" placeholder="Filter (Test, Kategorie, Check) …"></p>
 <table><thead><tr><th>Kategorie</th><th>Test</th><th>Score</th><th>tok/s</th><th>TTFT</th>
-<th>Checks</th><th>Soft</th></tr></thead><tbody id="rows"></tbody></table>
+<th>Stopp</th><th>Checks</th><th>Soft</th></tr></thead><tbody id="rows"></tbody></table>
 <script>
 const DATA = __DATA__;
 const pct = v => v === null || v === undefined ? '–' : (v * 100).toFixed(0) + ' %';
@@ -312,19 +340,37 @@ function renderRows(filter) {
     for (const key of ['local', 'cloud']) if (e[key]) parts.push(`${key}: ${softText(e[key])}`);
     return parts.length ? parts.join(' · ') : '–';
   }
+  function stopText(r) {
+    const a = r.agentic || {};
+    let reason = a.stopped_reason, step = a.stopped_at;
+    if (!reason && Array.isArray(a.runs)) {
+      for (const run of a.runs) {
+        if (run && run.stopped_reason) {
+          reason = run.stopped_reason; step = run.stopped_at; break;
+        }
+      }
+    }
+    if (reason) return `Stopp: ${reason}` + (step ? ` (${step})` : '');
+    if (r.skipped && r.skip_reason && String(r.skip_reason).startsWith('agentic:'))
+      return `Stopp: ${r.skip_reason}`;
+    return '–';
+  }
   const f = (filter || '').toLowerCase();
   document.getElementById('rows').innerHTML = DATA.results.filter(r => {
     const hay = (r.category + ' ' + r.id + ' ' + r.checks.map(c => c.check).join(' ')
-      + ' ' + softText(soft[r.id])).toLowerCase();
+      + ' ' + softText(soft[r.id]) + ' ' + stopText(r)
+      + (r.skip_reason || '')).toLowerCase();
     return !f || hay.includes(f);
   }).map(r => {
     const checks = r.checks.map(c =>
       `<span class="pill ${c.skipped ? 'p-skip' : c.passed ? 'p-ok' : 'p-bad'}" title="${esc(c.detail)}">${esc(c.check)}</span>`
     ).join(' ');
     const t = r.ttft_s === null || r.ttft_s === undefined ? '–' : (r.ttft_s*1000).toFixed(0) + ' ms';
+    const stop = stopText(r);
     return `<tr><td>${esc(r.category)}</td><td>${esc(r.id)}</td>
       <td><span class="pill ${cls(r.score)}">${pct(r.score)}</span></td>
-      <td>${(r.tok_per_s||0).toFixed(1)}</td><td>${t}</td><td>${checks}</td>
+      <td>${(r.tok_per_s||0).toFixed(1)}</td><td>${t}</td>
+      <td>${stop === '–' ? '–' : `<span class="pill p-mid">${esc(stop)}</span>`}</td><td>${checks}</td>
       <td>${esc(softText(soft[r.id]))}</td></tr>`;
   }).join('');
 }

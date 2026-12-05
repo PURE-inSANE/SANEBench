@@ -108,6 +108,12 @@ Test-Attempts**: Canary- und Judge-Aufrufe tragen keine Tokens bei, ihre Laufzei
 `meta.elapsed_s`. Der SQLite-Index führt dieselben Werte in `runs` (`elapsed_s`, `total_tokens`,
 `prompt_tokens`, `completion_tokens`); die Migration ergänzt fehlende Spalten idempotent.
 
+Agentic-Items melden ihre Kosten zusätzlich je Versuch als `agentic.calls`, `agentic.tokens_total`,
+`agentic.elapsed_s` und – nach einem harten Budget – `agentic.stopped_reason`/`stopped_at`.
+Die Budgets und die `skipped`-Semantik stehen in
+[`12-agenten-modus.md`](12-agenten-modus.md) §6.1. Ein Stopp vor der Integration zählt nicht als
+Modellfehler, sondern als `skipped` mit `skip_reason` `agentic:<reason>`.
+
 ## 6. Einordnung
 
 | Kennzahl | Härte | Leaderboard |
