@@ -93,5 +93,34 @@ class TestLoopGuard(unittest.TestCase):
         self.assertFalse(_looks_repetitive("kurz"))
 
 
+class TestBundle(unittest.TestCase):
+    def _make_run(self, root: Path) -> Path:
+        run = root / "run1"
+        run.mkdir()
+        (run / "summary.json").write_text('{"overall": 1.0}', encoding="utf-8")
+        (run / "manifest.json").write_text('{"model": "m"}', encoding="utf-8")
+        return run
+
+    def test_bundle_roundtrip_and_tamper(self):
+        import zipfile
+        from sanebench import bundle
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            run = self._make_run(root)
+            z = bundle.build_bundle(run, root / "b.zip")
+            ok, problems = bundle.verify_bundle(z)
+            self.assertTrue(ok, problems)
+            tampered = root / "bad.zip"
+            with zipfile.ZipFile(z) as zin, zipfile.ZipFile(tampered, "w") as zout:
+                for name in zin.namelist():
+                    data = zin.read(name)
+                    if name == "summary.json":
+                        data = data.replace(b"1.0", b"0.5")
+                    zout.writestr(name, data)
+            ok2, problems2 = bundle.verify_bundle(tampered)
+            self.assertFalse(ok2)
+            self.assertTrue(any("summary.json" in p for p in problems2))
+
+
 if __name__ == "__main__":
     unittest.main()

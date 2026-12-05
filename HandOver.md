@@ -41,7 +41,7 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 | Determinismus-Canary | geplant (Paket 14) |
 | Backend-/Harness-Parität | geplant (Paket 15) |
 | Lokalisierung (EN) | geplant (Paket 16, siehe `docs/kb/15-lokalisierung.md`) |
-| Publish + Leaderboard | geplant (Paket 6, siehe `docs/kb/10-benchmark-plattform.md`) |
+| Publish-Bundle + `verify` | **fertig** (Paket 6 Kern); Leaderboard folgt |
 | Bild-Track (Diffusion) | geplant (Paket 7) |
 
 ### Letzter Volllauf: `20261205-024931` – **38/38, Score 1,0**

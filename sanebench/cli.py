@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from . import config, report, runner
 from .studio import Studio, StudioError
@@ -176,6 +177,36 @@ def cmd_autotune(args) -> int:
     return 0
 
 
+def cmd_publish(args) -> int:
+    from . import bundle
+
+    run_dir = report.find_run(args.run)
+    out = Path(args.out) if args.out else None
+    path = bundle.build_bundle(run_dir, out)
+    ok, problems = bundle.verify_bundle(path)
+    size = path.stat().st_size / 1024
+    print(f"Bundle: {path} ({size:.0f} KB)")
+    print("Prüfung: " + ("ok" if ok else f"{len(problems)} Probleme"))
+    for p in problems[:10]:
+        print("  -", p)
+    if args.public:
+        print("Hinweis: öffentliche Sichtung nicht automatisch – Privacy-Diff folgt in Paket 6.")
+    return 0 if ok else 1
+
+
+def cmd_verify(args) -> int:
+    from . import bundle
+
+    ok, problems = bundle.verify_bundle(Path(args.bundle))
+    if ok:
+        print(f"OK: {args.bundle} – alle Hashes stimmen, keine fremden Dateien.")
+        return 0
+    print(f"FEHLER: {len(problems)} Abweichungen in {args.bundle}")
+    for p in problems[:20]:
+        print("  -", p)
+    return 1
+
+
 def cmd_report(args) -> int:
     if args.compare:
         print(report.compare(args.compare))
@@ -232,6 +263,16 @@ def main(argv=None) -> int:
     sp = sub.add_parser("replay", help="Gespeicherte Antworten offline neu bewerten")
     sp.add_argument("--run", default="latest")
     sp.set_defaults(func=cmd_replay)
+
+    sp = sub.add_parser("publish", help="Run als prüfbares Bundle packen")
+    sp.add_argument("run", help="Run-ID oder 'latest'")
+    sp.add_argument("--out", help="Zielpfad der Zip-Datei")
+    sp.add_argument("--public", action="store_true", help="öffentliche Sichtung markieren")
+    sp.set_defaults(func=cmd_publish)
+
+    sp = sub.add_parser("verify", help="Bundle-Hashes prüfen")
+    sp.add_argument("bundle", help="Pfad zur Zip-Datei")
+    sp.set_defaults(func=cmd_verify)
 
     sp = sub.add_parser("report", help="Report/Dashboard neu bauen")
     sp.add_argument("--run", default="latest")

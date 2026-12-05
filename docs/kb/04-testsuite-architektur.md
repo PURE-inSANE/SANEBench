@@ -29,7 +29,9 @@ suites/*.yaml ──► config.load_suite ──► runner.collect_tests ──�
 | `hashes.py` | Suite-, Config- und Hardware-Fingerprints | `suite_hashes`, `config_fingerprint`, `hardware_fingerprint` |
 | `store.py` | Event-Log (`events.jsonl`), Manifest, SQLite-Index | `RunStore`, `connect`, `record_items`, `recent_runs` |
 | `stats.py` | Wilson-Intervall, pass@1/pass^k, gewichtete Mittel | `wilson_interval`, `pass_flags`, `weighted_mean` |
-| `cli.py` | `models`, `load`, `run`, `replay`, `report` | `main(argv)` |
+| `bundle.py` | Ergebnis-Bundle packen und Hashes prüfen | `build_bundle`, `verify_bundle` |
+| `autotune.py` | Kandidaten, Messung, Cache | `tune`, `build_candidates` |
+| `cli.py` | `models`, `load`, `run`, `replay`, `autotune`, `publish`, `verify`, `report` | `main(argv)` |
 
 ## Ergebnisformat
 

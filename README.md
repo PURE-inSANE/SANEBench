@@ -64,7 +64,7 @@ docs/plan/         Ausbauplan (roadmap.md)
 results/           Messläufe (nicht versioniert)
 ```
 
-Verfügbar: `autotune` (Kandidaten/Cache), `replay`. Geplant: `sweep`, `verify`, `publish`, `ui`, `image`,
+Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes). Geplant: `sweep`, `ui`, `image`,
 `ext` (Community-Extensions).
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 
