@@ -20,6 +20,12 @@ python -m venv .venv
 # UI-Sprache Englisch (global vor dem Subcommand)
 .\.venv\Scripts\python.exe -m sanebench --lang en models
 
+# Test-Prompts Englisch (Item-Varianten; unabhängig von der UI-Sprache)
+.\.venv\Scripts\python.exe -m sanebench run --profile quick --item-lang en
+
+# Item-Varianten prüfen (leere/identische prompt_en-Warnungen)
+.\.venv\Scripts\python.exe -m sanebench suites validate
+
 # Schnelltest: 2 Tests pro Kategorie auf dem aktiven Modell
 .\.venv\Scripts\python.exe -m sanebench run --profile quick
 
@@ -68,6 +74,11 @@ python -m venv .venv
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
+
+`--lang` steuert ausschließlich die UI-Texte. `run --item-lang en` wählt dagegen englische
+Prompt-Varianten (`prompt_en` in den Suite-Dateien); Item-IDs, Checks und Kategorien bleiben
+identisch, nur der Prompt-Text wechselt. Fehlt eine Variante, gilt der deutsche Prompt.
+`sanebench suites validate` meldet leere oder mit dem Original identische Varianten.
 
 `sanebench leaderboard --out site` baut aus allen Läufen ein statisches Leaderboard
 (`site/leaderboard.json` + `site/index.html`) mit Trust-/Reproduktions-Badges. Die Dateien sind

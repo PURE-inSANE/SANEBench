@@ -1,6 +1,6 @@
 # 15 – Lokalisierung
 
-Stand: 2026-12-05 · Status: **Grundgerüst umgesetzt (Paket 16); Item-Varianten folgen**
+Stand: 2026-12-05 · Status: **Paket 16 vollständig: UI-Kataloge, Item-Varianten (EN), Fortschrittsausgabe; GUI-Umschalter folgt separat**
 
 Ziel: SANEBench ist auf GitHub für ein internationales Publikum nutzbar. Deutsch bleibt die
 Entwicklungssprache, Englisch wird die Standardsprache der Veröffentlichung.

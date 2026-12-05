@@ -37,7 +37,7 @@ Stand 2026-12-05: **144 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 | 13 Energie/Kosten (GPU+System, Wh, EUR) | fertig |
 | 14 Determinismus-Canary | fertig |
 | 15 Backend-Adapter (OpenAI-kompatibel, probe, parity) | fertig (Adapter, Probe, Run-Vergleich) |
-| 16 Lokalisierung (locales, --lang) | Grundgerüst fertig; Item-Varianten offen |
+| 16 Lokalisierung (locales, --lang) | fertig (UI + Item-Varianten + Fortschritt) |
 | 7 Bild-Track (Diffusion) | **offen** (kein Diffusionsmodell installiert) |
 | 4b 3D-Silhouettentest | **offen** (braucht Grafikkontext/Session) |
 
@@ -46,7 +46,6 @@ Stand 2026-12-05: **144 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 - `unittest discover`: 144 Tests OK
 - `models`, `estimate`, `agent --json`, `backends --probe`, `ext list` laufen
 - gefunden und behoben: `backends.probe` wertete HTTP 401 als „nicht erreichbar" (Commit `f0f0700`)
-- offener Punkt: `run.progress` ist im Katalog, der Runner nutzt es noch nicht
 
 ## 3. Schnellstart
 

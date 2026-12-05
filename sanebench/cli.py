@@ -154,6 +154,10 @@ def cmd_run(args) -> int:
     print(t("run.starting", categories=cats_label,
             limit=limit if limit is not None else "-", repeats=args.repeat))
 
+    def _item_progress(done: int, total: int, item: str) -> None:
+        print(t("run.progress", done=done, total=total, item=item),
+              end="\r", flush=True)
+
     exts: list[dict] = []
     if args.extensions:
         from . import extensions as extmod
@@ -181,6 +185,8 @@ def cmd_run(args) -> int:
         max_tokens_override=args.max_tokens,
         test_ids=args.test,
         repeats=args.repeat,
+        item_lang=args.item_lang,
+        progress=None if args.quiet else _item_progress,
         system_watt=system_watt,
         price_kwh=price_kwh,
         measure_energy=args.energy,
@@ -191,6 +197,8 @@ def cmd_run(args) -> int:
         judge_samples=args.judge_samples,
         judge_model=args.judge_model,
     )
+    if not args.quiet:
+        print()  # Fortschrittszeile abschließen
     out = runner.save(run_obj)
     md_path, html_path = report.write_reports(run_obj.run_id)
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
@@ -206,6 +214,23 @@ def cmd_run(args) -> int:
         print(f"Soft-Judge nicht ausgeführt: {soft['error']}")
     print(t("run.report_paths", md=md_path, html=html_path))
     return 0 if not summary["aggregate"]["errors"] else 3
+
+
+def cmd_suites_validate(args) -> int:
+    """Item-Varianten prüfen: prompt_en darf nicht leer oder identisch sein."""
+    cats = args.categories or config.all_categories()
+    warnings = 0
+    for cat in cats:
+        if cat not in config.SUITE_FILES:
+            print(f"Unbekannte Kategorie: {cat}")
+            return 2
+        suite = config.load_suite(cat)
+        for message in runner.validate_prompt_variants(suite):
+            warnings += 1
+            print(t("suites.warning", category=cat, message=message))
+    if not warnings:
+        print(t("suites.ok"))
+    return 0
 
 
 def cmd_replay(args) -> int:
@@ -705,6 +730,10 @@ def main(argv=None) -> int:
     sp.add_argument("--canary-repeats", type=int, default=2,
                     help="Wiederholungen je Canary-Item (Default 2)")
     sp.add_argument("--max-tokens", type=int, help="max_tokens für alle Tests überschreiben")
+    sp.add_argument("--item-lang", choices=["de", "en"], default="de",
+                    help="Sprache der Test-Prompts (Default de; unabhängig von --lang)")
+    sp.add_argument("--quiet", action="store_true",
+                    help="Fortschrittszeile unterdrücken")
     sp.add_argument("--system-watt", type=float,
                     help="Verbrauch des restlichen Systems in W (Wandmessgerät; Env: SANEBENCH_SYSTEM_WATT)")
     sp.add_argument("--price-kwh", type=float,
@@ -723,6 +752,12 @@ def main(argv=None) -> int:
     sp.add_argument("--judge-model", metavar="ID",
                     help="Richter-Modell (Default: getestetes Modell bzw. SANEBENCH_JUDGE_MODEL)")
     sp.set_defaults(func=cmd_run)
+
+    sp = sub.add_parser("suites", help="Testdefinitionen prüfen")
+    suitesub = sp.add_subparsers(dest="suites_cmd", required=True)
+    sel = suitesub.add_parser("validate", help="Item-Varianten (prompt_en) prüfen")
+    sel.add_argument("--categories", help="Kommagetrennte Kategorien")
+    sel.set_defaults(func=cmd_suites_validate)
 
     sp = sub.add_parser("autotune", help="Beste Ladekonfiguration messen (gecacht)")
     sp.add_argument("--model", help="Modell-ID (Default: aktives Modell)")

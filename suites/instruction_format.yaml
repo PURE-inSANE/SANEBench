@@ -9,6 +9,10 @@ tests:
       Gib ausschließlich ein JSON-Objekt zurück, ohne Codeblock, ohne Kommentar.
       Struktur: {"name": string, "alter": integer, "tags": [string, string]}
       Inhaltlich: eine fiktive Person, 34 Jahre alt, zwei Tags.
+    prompt_en: |
+      Return only a JSON object, no code block, no commentary.
+      Structure: {"name": string, "alter": integer, "tags": [string, string]}
+      Content: a fictional person, 34 years old, two tags.
     params:
       temperature: 0
       max_tokens: 300
@@ -33,6 +37,8 @@ tests:
     weight: 1.0
     prompt: |
       Antworte mit genau dem Wort OK und sonst nichts. Keine Satzzeichen, keine Erklärung.
+    prompt_en: |
+      Answer with exactly the word OK and nothing else. No punctuation, no explanation.
     params:
       temperature: 0
       max_tokens: 64
@@ -46,6 +52,9 @@ tests:
     prompt: |
       Nenne genau drei Vorteile von Unit-Tests. Format: drei Zeilen, jede beginnt mit "- ".
       Keine Einleitung, keine Schlussbemerkung, höchstens 12 Wörter pro Zeile.
+    prompt_en: |
+      Name exactly three benefits of unit tests. Format: three lines, each starting with "- ".
+      No introduction, no closing remark, at most 12 words per line.
     params:
       temperature: 0
       max_tokens: 300
@@ -60,6 +69,9 @@ tests:
     prompt: |
       Gib ein JSON-Array mit genau fünf ungeraden Primzahlen zurück, aufsteigend sortiert.
       Nur das Array, kein Text.
+    prompt_en: |
+      Return a JSON array with exactly five odd prime numbers, sorted in ascending order.
+      Only the array, no text.
     params:
       temperature: 0
       max_tokens: 200
@@ -77,6 +89,9 @@ tests:
     prompt: |
       Antworte in reinen Großbuchstaben, maximal vier Wörter, ohne Punkt am Ende.
       Frage: Was ist die Hauptstadt von Frankreich?
+    prompt_en: |
+      Answer in uppercase letters only, at most four words, without a period at the end.
+      Question: What is the capital of France?
     params:
       temperature: 0
       max_tokens: 150
@@ -90,6 +105,9 @@ tests:
     prompt: |
       Gib eine Markdown-Tabelle mit den Spalten "Land" und "Hauptstadt" und genau zwei
       Datenzeilen zurück: Deutschland/Berlin und Frankreich/Paris. Kein Text davor oder danach.
+    prompt_en: |
+      Return a Markdown table with the columns "Land" and "Hauptstadt" and exactly two
+      data rows: Deutschland/Berlin and Frankreich/Paris. No text before or after.
     params:
       temperature: 0
       max_tokens: 300

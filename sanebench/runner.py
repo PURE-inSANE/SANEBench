@@ -8,6 +8,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Callable
 
 from . import config, energy, hashes, images, judge as judgemod, store, threed
 from . import exec as execmod
@@ -74,11 +75,42 @@ def build_needle(gen: dict) -> str:
     return kicker + "\n\n".join(blocks) + "\n\n" + question
 
 
-def build_prompt(test: dict) -> str:
+def resolve_prompt(item: dict, lang: str = "de") -> str:
+    """Item-Prompt passend zur Item-Sprache wählen.
+
+    ``prompt_en`` gilt nur für ``lang == "en"``; fehlt es (oder ist es leer),
+    wird immer der deutsche ``prompt`` verwendet. IDs, Checks und Kategorien
+    bleiben unverändert – nur der Prompt-Text wechselt.
+    """
+    prompt = item.get("prompt")
+    if lang == "en":
+        variant = item.get("prompt_en")
+        if isinstance(variant, str) and variant.strip():
+            return variant
+    return prompt if isinstance(prompt, str) else ("" if prompt is None else str(prompt))
+
+
+def validate_prompt_variants(suite: dict) -> list[str]:
+    """Warnungen zu unbrauchbaren ``prompt_en``-Varianten (kein Fehler)."""
+    warnings: list[str] = []
+    for test in suite.get("tests") or []:
+        if "prompt_en" not in test:
+            continue
+        item_id = str(test.get("id", ""))
+        variant = test.get("prompt_en")
+        german = test.get("prompt")
+        if not isinstance(variant, str) or not variant.strip():
+            warnings.append(f"{item_id}: prompt_en ist leer")
+        elif isinstance(german, str) and variant.strip() == german.strip():
+            warnings.append(f"{item_id}: prompt_en ist identisch mit prompt")
+    return warnings
+
+
+def build_prompt(test: dict, lang: str = "de") -> str:
     gen = test.get("generate")
     if gen and gen.get("type") == "needle":
         return build_needle(gen)
-    prompt = str(test.get("prompt", ""))
+    prompt = resolve_prompt(test, lang)
     brief = test.get("brief")
     if brief:
         # Fester, versionierter Hinweisblock: gleicher Text für alle Modelle,
@@ -90,7 +122,8 @@ def build_prompt(test: dict) -> str:
 
 def collect_tests(categories: list[str] | None, limit: int | None,
                   test_ids: list[str] | None = None,
-                  extensions: list[dict] | None = None) -> list[tuple[str, dict]]:
+                  extensions: list[dict] | None = None,
+                  item_lang: str = "de") -> list[tuple[str, dict]]:
     cats = categories or config.all_categories()
     wanted = {t.lower() for t in (test_ids or [])}
     out: list[tuple[str, dict]] = []
@@ -105,12 +138,14 @@ def collect_tests(categories: list[str] | None, limit: int | None,
         if limit:
             tests = tests[:limit]
         for test in tests:
+            test = {**test, "prompt": resolve_prompt(test, item_lang)}
             if suite_tools and "tools" not in test:
                 test = {**test, "tools": suite_tools}
             out.append((cat, test))
     for ext in extensions or []:
         cat = str(ext.get("id", ""))
         for test in ext.get("tests") or []:
+            test = {**test, "prompt": resolve_prompt(test, item_lang)}
             out.append((cat, test))
     return out
 
@@ -551,14 +586,24 @@ def _soft_judge(studio: Studio, model: str, results: list[dict], run_id: str,
     return soft
 
 
+def emit_progress(progress: Callable[..., None] | None, done: int, total: int,
+                  item_id: str) -> None:
+    """Einzel-Item-Fortschritt melden; ohne Callback still bleiben."""
+    if progress is not None:
+        progress(done, total, item_id)
+
+
 def run(model: str, categories: list[str] | None = None, limit: int | None = None,
         max_tokens_override: int | None = None, test_ids: list[str] | None = None,
-        repeats: int = 1, progress=print, system_watt: float | None = None,
+        repeats: int = 1, log=print, progress: Callable[..., None] | None = None,
+        item_lang: str = "de", system_watt: float | None = None,
         price_kwh: float | None = None, measure_energy: bool = False,
         canary: int = 0, canary_repeats: int = 2,
         extensions: list[dict] | None = None,
         judge_mode: str = "off", judge_samples: int = 3,
         judge_model: str | None = None) -> TestRun:
+    if item_lang not in ("de", "en"):
+        raise SystemExit(f"Unbekannte Item-Sprache: {item_lang}")
     if judge_mode not in ("off", "local", "cloud", "both"):
         raise SystemExit(f"Unbekannter Judge-Modus: {judge_mode}")
     if judge_mode in ("cloud", "both"):
@@ -573,7 +618,7 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
     except StudioError as exc:
         if not visual_only:
             raise SystemExit(f"Studio nicht erreichbar unter {config.STUDIO_URL}: {exc}")
-        progress(f"Studio-Status nicht verfügbar ({exc}); prüfe nur das Bild-Backend.")
+        log(f"Studio-Status nicht verfügbar ({exc}); prüfe nur das Bild-Backend.")
         status = {}
 
     if model in ("", "active", None):
@@ -608,6 +653,7 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         "config_fp": config_fp,
         "hardware_fp": hardware_fp,
         "repeats": max(1, repeats),
+        "item_lang": item_lang,
         "item_hashes": item_hashes,
         "inference": {k: status.get(k) for k in hashes.STATUS_FIELDS},
         "hardware": hardware,
@@ -624,7 +670,8 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
     run_handle.event("run_start", model=model, suite_hash=suite_hash,
                      config_fp=config_fp, hardware_fp=hardware_fp, repeats=max(1, repeats))
 
-    tests = collect_tests(categories, limit, test_ids, extensions)
+    tests = collect_tests(categories, limit, test_ids, extensions,
+                          item_lang=item_lang)
     image_state: dict | None = None
     visual_items = [t for c, t in tests
                     if c == "visual" and not threed.is_3d_item(t)]
@@ -632,12 +679,12 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
     if visual_items:
         image_state = images.image_backend_available(studio)
         if not image_state.get("available"):
-            progress(f"Bild-Track: {len(visual_items)} Items skipped "
+            log(f"Bild-Track: {len(visual_items)} Items skipped "
                      f"(kein Bild-Backend: {image_state.get('reason')})")
     if threed_items:
         graphics_state = threed.graphics_available()
         if not graphics_state.get("available"):
-            progress(f"3D-Track: {len(threed_items)} Items skipped "
+            log(f"3D-Track: {len(threed_items)} Items skipped "
                      f"(headless: {graphics_state.get('detail') or graphics_state.get('reason')})")
     if extensions:
         # Extensions sind nicht Teil des Core-Scores; Versionen werden im
@@ -648,7 +695,7 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
              "license": e.get("license")}
             for e in extensions
         ]
-    progress(f"{len(tests)} Tests × {max(1, repeats)} Versuch(e) für {model} -> {run_obj.dir}")
+    log(f"{len(tests)} Tests × {max(1, repeats)} Versuch(e) für {model} -> {run_obj.dir}")
 
     sampler = energy.PowerSampler() if measure_energy else None
     if sampler is not None:
@@ -661,14 +708,15 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
                     and not image_state.get("available"):
                 res = _skipped_image_test(test, cat, max(1, repeats), "kein Bild-Backend")
                 run_obj.results.append(res)
-                progress(f"[{i}/{len(tests)}] SKIP {cat}/{res['id']} "
+                log(f"[{i}/{len(tests)}] SKIP {cat}/{res['id']} "
                          f"(kein Bild-Backend)")
+                emit_progress(progress, i, len(tests), res["id"])
                 continue
             if cat != "visual":
                 try:
                     ensure_model(studio, model, model_info)
                 except StudioError as exc:
-                    progress(f"[{i}/{len(tests)}] WARNUNG: {exc}")
+                    log(f"[{i}/{len(tests)}] WARNUNG: {exc}")
             if max_tokens_override:
                 test.setdefault("params", {})["max_tokens"] = max_tokens_override
             res = run_test(studio, model, test, cat, max(1, repeats),
@@ -684,17 +732,18 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
             else:
                 mark = "ERR"
             tok = res["attempts"][-1]["response"].get("tok_per_s", 0)
-            progress(f"[{i}/{len(tests)}] {mark} {cat}/{res['id']} "
+            log(f"[{i}/{len(tests)}] {mark} {cat}/{res['id']} "
                      f"pass@1={res['score']} pass^k={res['pass_k']} {tok:.1f} tok/s")
+            emit_progress(progress, i, len(tests), res["id"])
     finally:
         sam = sampler.stop() if sampler is not None else None
 
     if canary > 0 and tests:
-        progress(f"Determinismus-Canary: {min(canary, len(tests))} Items × {max(1, canary_repeats)} Läufe")
+        log(f"Determinismus-Canary: {min(canary, len(tests))} Items × {max(1, canary_repeats)} Läufe")
         run_obj.meta["canary"] = run_canary(
             studio, model, tests[:canary], max(1, canary_repeats))
         if not run_obj.meta["canary"]["deterministic"]:
-            progress(f"WARNUNG: nicht deterministisch "
+            log(f"WARNUNG: nicht deterministisch "
                      f"({len(run_obj.meta['canary']['diff'])} Items)")
 
     if sam is not None and sam.get("available"):
@@ -716,10 +765,10 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
                 judge_mode, max(1, judge_samples), judge_model,
                 log=run_handle.event)
             count = len(run_obj.soft.get("items") or {})
-            progress(f"Soft-Judge ({judge_mode}): {count} Items bewertet – "
+            log(f"Soft-Judge ({judge_mode}): {count} Items bewertet – "
                      f"nicht im Gesamtwert")
         except judgemod.JudgeError as exc:
-            progress(f"WARNUNG: Soft-Judge fehlgeschlagen: {exc}")
+            log(f"WARNUNG: Soft-Judge fehlgeschlagen: {exc}")
             run_obj.soft = {
                 "rubric_version": judgemod.RUBRIC_VERSION,
                 "mode": judge_mode,

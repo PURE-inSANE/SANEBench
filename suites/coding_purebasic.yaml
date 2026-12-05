@@ -12,6 +12,10 @@ tests:
       Schreibe ein vollständiges PureBasic-Konsolenprogramm, das "Hallo Welt" ausgibt.
       Nutze OpenConsole() vor der Ausgabe und kein Input()/WaitWindowEvent().
       Nur Code in einem ```purebasic-Block, keine Erklärung.
+    prompt_en: |
+      Write a complete PureBasic console program that prints "Hallo Welt".
+      Use OpenConsole() before output and no Input()/WaitWindowEvent().
+      Only code in a ```purebasic block, no explanation.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -29,6 +33,10 @@ tests:
       Schreibe ein PureBasic-Programm mit einer Prozedur SortArrayInts(*array.Integer, count.i),
       die ein Integer-Array aufsteigend sortiert (eigener Algorithmus, kein SortArray).
       Danach ein Beispiel, das 5 Werte sortiert und ausgibt. Nur Code.
+    prompt_en: |
+      Write a PureBasic program with a procedure SortArrayInts(*array.Integer, count.i)
+      that sorts an integer array in ascending order (own algorithm, no SortArray).
+      Then an example that sorts 5 values and prints them. Only code.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -45,6 +53,10 @@ tests:
       Schreibe ein PureBasic-Programm, das die Datei "bericht.txt" zeilenweise liest und jede
       Zeile mit Zeilennummer ausgibt. Fehlerbehandlung: Datei existiert nicht -> Meldung.
       Nur Code.
+    prompt_en: |
+      Write a PureBasic program that reads the file "bericht.txt" line by line and prints
+      each line with its line number. Error handling: file does not exist -> message.
+      Only code.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -68,6 +80,16 @@ tests:
       Debug *ptr\i
 
       Nenne in einem Satz die Ursache und gib die korrigierte Version als Code.
+    prompt_en: |
+      This PureBasic code contains a bug and crashes:
+
+      Define *ptr.Integer = AllocateMemory(SizeOf(Integer))
+      *ptr\i = 42
+      Debug *ptr\i
+      FreeMemory(*ptr)
+      Debug *ptr\i
+
+      State the cause in one sentence and provide the corrected version as code.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -82,6 +104,10 @@ tests:
       Wie öffnet man in PureBasic 6.41 ein Fenster mit Titel "Test", den Maßen 800x600
       und einem Systemmenü mit Schließen-Knopf?
       Antworte mit genau zwei Codezeilen, keine Erklärung.
+    prompt_en: |
+      How do you open a window in PureBasic 6.41 with the title "Test", size 800x600
+      and a system menu with a close button?
+      Answer with exactly two lines of code, no explanation.
     params: {temperature: 0, max_tokens: 300, reasoning_effort: none}
     checks:
       - regex: '(?i)OpenWindow\('
@@ -92,6 +118,8 @@ tests:
     weight: 0.5
     prompt: |
       Erkläre in maximal drei Sätzen, was ein Mutex ist und wozu man ihn in PureBasic nutzt.
+    prompt_en: |
+      Explain in at most three sentences what a mutex is and what it is used for in PureBasic.
     params: {temperature: 0, max_tokens: 250}
     checks:
       - max_sentences: 3
@@ -110,6 +138,9 @@ tests:
     prompt: |
       Schreibe ein vollständiges Programm, das "Hallo Welt" ausgibt.
       Nur Code in einem ```purebasic-Block, keine Erklärung.
+    prompt_en: |
+      Write a complete program that prints "Hallo Welt".
+      Only code in a ```purebasic block, no explanation.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -134,6 +165,10 @@ tests:
       Schreibe ein Programm mit einer Prozedur SortArrayInts(*array.Integer, count.i),
       die ein Integer-Array aufsteigend sortiert (eigener Algorithmus, kein SortArray).
       Danach ein Beispiel, das 5 Werte sortiert und ausgibt. Nur Code.
+    prompt_en: |
+      Write a program with a procedure SortArrayInts(*array.Integer, count.i)
+      that sorts an integer array in ascending order (own algorithm, no SortArray).
+      Then an example that sorts 5 values and prints them. Only code.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -154,6 +189,9 @@ tests:
     prompt: |
       Schreibe eine Prozedur SortArrayInts(*array.Integer, count.i), die ein Integer-Array
       aufsteigend sortiert, und ein Beispiel mit 5 Werten. Nur Code.
+    prompt_en: |
+      Write a procedure SortArrayInts(*array.Integer, count.i) that sorts an integer array
+      in ascending order, and an example with 5 values. Only code.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -173,6 +211,10 @@ tests:
       Schreibe ein PureBasic-Programm, das ohne Fenster ein Bild 128x128 erzeugt:
       weisser Hintergrund, roter Kreis mit Radius 40 im Zentrum.
       Speichere es als "out.png" (PNG-Encoder aktivieren). Nur Code.
+    prompt_en: |
+      Write a PureBasic program that creates a 128x128 image without a window:
+      white background, red circle with radius 40 in the center.
+      Save it as "out.png" (activate the PNG encoder). Only code.
     exec:
       runtime: purebasic
       timeout_s: 60
@@ -189,6 +231,10 @@ tests:
       Schreibe ein PureBasic-Programm, das ohne Fenster ein PNG 128x128 erzeugt:
       weisser Hintergrund, roter Kreis mit Radius 40 im Zentrum.
       Speichere es als "out.png", aktiviere den PNG-Encoder. Nur Code.
+    prompt_en: |
+      Write a PureBasic program that creates a 128x128 PNG without a window:
+      white background, red circle with radius 40 in the center.
+      Save it as "out.png", activate the PNG encoder. Only code.
     exec:
       runtime: purebasic
       timeout_s: 60

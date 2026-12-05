@@ -5,7 +5,7 @@
   "models.item": "  - {id}  quant={quant}  ctx={ctx}",
   "models.none": "  (keine)",
   "run.starting": "Starte Lauf: {categories} (Limit {limit}, {repeats} Versuch(e))",
-  "run.progress": "Fortschritt: {done}/{total}",
+  "run.progress": "Fortschritt: {done}/{total} {item}",
   "run.summary": "Gesamtwertung: {overall}  pass^k: {pass_k}  CI: {ci}",
   "run.report_paths": "Report:    {md}\nDashboard: {html}",
   "estimate.tests": "Tests: {tests} × {repeats} Versuch(e)",
@@ -22,6 +22,8 @@
   "verify.problem": "  - {problem}",
   "leaderboard.paths": "Leaderboard: {json}\nHTML:        {html}",
   "leaderboard.count": "Einträge: {count}",
+  "suites.ok": "Suite-Prüfung: keine Warnungen",
+  "suites.warning": "  - {category}: {message}",
   "error.studio_unreachable": "Studio nicht erreichbar: {error}",
   "error.no_model": "Kein Modell aktiv – bitte zuerst laden."
 }
