@@ -494,7 +494,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 
 | # | Paket | Inhalt | Tage |
 |---|---|---|---|
-| 1 | Fundament | `store.py` (events.jsonl + SQLite), Manifest/Hashes, `run_id`-Fingerprint, `pass^k`, Wilson-CI, Gewichte wirksam | 2 |
+| 1 OK | Fundament | `store.py` (events.jsonl + SQLite), Manifest/Hashes, `run_id`-Fingerprint, `pass^k`, Wilson-CI, Gewichte wirksam | 2 |
 | 2 | Executor | `compile → run → assert`, Artefakte, `pbcompiler`, `requires`, Replay-Fixtures, CI, **Referenz-Rekonstruktion (Goldbild als Ziel)** | 3–4 |
 | 3 | Autotune + Estimator | Kandidatengitter, Cache, Kontext-Kurve, Dauerprognose | 2 |
 | 4 | T2/T3-Items | Fehlerinjektion, 64k/128k-Kurven, Widerspruchstests, Item-Familien | 3–4 |

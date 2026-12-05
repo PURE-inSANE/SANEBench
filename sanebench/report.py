@@ -46,18 +46,24 @@ def build_markdown(summary: dict) -> str:
     if inf.get("mmproj_fallback_reason"):
         lines.append(f"- **Vision-Fallback:** {inf['mmproj_fallback_reason']}")
     lines.append("")
+    ci = agg.get("ci") or [None, None]
     lines.append(f"**Gesamtwertung: {_fmt_pct(agg.get('overall'))}** "
-                 f"({agg.get('tests', 0)} Tests, {agg.get('errors', 0)} Fehler)")
+                 f"(pass@1) · **pass^k: {_fmt_pct(agg.get('pass_k'))}** · "
+                 f"95 %-CI [{_fmt_pct(ci[0])} – {_fmt_pct(ci[1])}] "
+                 f"({agg.get('tests', 0)} Tests, {agg.get('scored', 0)} gewertet, {agg.get('errors', 0)} Fehler)")
     lines.append("")
-    lines.append("| Kategorie | Tests | Score | übersprungene Checks |")
-    lines.append("|---|---:|---:|---:|")
+    lines.append("| Kategorie | Tests | pass@1 | pass^k | 95 %-CI | übersprungene Checks |")
+    lines.append("|---|---:|---:|---:|---|---:|")
     for name, cat in sorted(agg.get("categories", {}).items()):
-        lines.append(f"| {name} | {cat['tests']} | {_fmt_pct(cat['score'])} | {cat['skipped_checks']} |")
+        c = cat.get("ci") or [None, None]
+        lines.append(
+            f"| {name} | {cat['tests']} | {_fmt_pct(cat.get('pass1'))} | {_fmt_pct(cat.get('pass_k'))} | "
+            f"{_fmt_pct(c[0])} – {_fmt_pct(c[1])} | {cat['skipped_checks']} |")
     lines.append("")
     lines.append("## Einzelergebnisse")
     lines.append("")
-    lines.append("| Kategorie | Test | Score | tok/s | TTFT | Checks |")
-    lines.append("|---|---|---:|---:|---:|---|")
+    lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Checks |")
+    lines.append("|---|---|---:|---:|---:|---:|---|")
     for r in summary.get("results", []):
         ttft = r.get("ttft_s")
         checks = ", ".join(
@@ -65,7 +71,8 @@ def build_markdown(summary: dict) -> str:
             for c in r.get("checks", [])
         )
         lines.append(
-            f"| {r['category']} | {r['id']} | {_fmt_pct(r['score'])} | {r.get('tok_per_s', 0):.1f} | "
+            f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | {_fmt_pct(r.get('pass_k'))} | "
+            f"{r.get('tok_per_s', 0) or 0:.1f} | "
             f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {checks} |"
         )
     failed = [r for r in summary.get("results", []) if r.get("score") is not None and r["score"] < 1.0]
@@ -74,9 +81,11 @@ def build_markdown(summary: dict) -> str:
         lines.append("## Fehlgeschlagene Checks")
         lines.append("")
         for r in failed:
-            for c in r.get("checks", []):
-                if not c["passed"] and not c["skipped"]:
-                    lines.append(f"- `{r['category']}/{r['id']}` → **{c['check']}**: {c['detail']}")
+            for att in r.get("attempts") or [{"checks": r.get("checks", [])}]:
+                for c in att.get("checks", []):
+                    if not c["passed"] and not c["skipped"]:
+                        lines.append(f"- `{r['category']}/{r['id']}` "
+                                     f"(Versuch {att.get('attempt', 1)}) → **{c['check']}**: {c['detail']}")
     lines.append("")
     return "\n".join(lines)
 
@@ -137,8 +146,10 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const inf = (DATA.meta.inference || {});
 document.getElementById('cards').innerHTML = [
   ['Gesamtwertung', pct(DATA.aggregate.overall)],
+  ['pass^k', pct(DATA.aggregate.pass_k)],
+  ['95 %-CI', (DATA.aggregate.ci || [0,0]).map(pct).join(' – ')],
   ['Tests', DATA.aggregate.tests],
-  ['Fehler', DATA.aggregate.errors],
+  ['Fehler', DATA.aggregate.errors ?? 0],
   ['Kontext', (inf.context_length || 0).toLocaleString('de-DE')],
   ['tok/s (Ø)', (DATA.results.reduce((a,r)=>a+(r.tok_per_s||0),0) / Math.max(1, DATA.results.length)).toFixed(1)],
   ['Offload', `${inf.gpu_memory_mode || '?'} · MoE ${inf.n_cpu_moe ?? '?'}`],

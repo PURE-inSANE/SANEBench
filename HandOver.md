@@ -29,7 +29,7 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 | Ladeprofile + Startskript + Autostart | fertig |
 | PureBasic-Compile-Checks | **inaktiv** (kein `pbcompiler` installiert) |
 | PB-MCP-A/B-Vergleich | konzipiert, nicht implementiert |
-| Store/SQLite, `pass^k`, CI | geplant (Roadmap Paket 1) |
+| Store/SQLite, `pass^k`, Wilson-CI, Manifest, `replay` | **fertig** (Paket 1) |
 | Executor (compile/run/assert, 2D/3D) | geplant (Paket 2, siehe `docs/kb/11-visuelle-tests.md`) |
 | Autotune + Dauerprognose | geplant (Paket 3) |
 | GUI Stufe 1 (Run + Ergebnisse) | geplant (Paket 5) |

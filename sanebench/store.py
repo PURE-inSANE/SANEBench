@@ -1,0 +1,159 @@
+"""Persistenz: Run-Verzeichnis, Event-Log und SQLite-Index.
+
+Dreiklang (siehe KB 04):
+  runs/<id>/events.jsonl   append-only Wahrheit (eine Zeile je Ereignis)
+  runs/<id>/manifest.json  Hashes/Fingerprints, ohne die der Lauf nicht vergleichbar ist
+  results/index.db         SQLite-Index für Abfragen über viele Läufe
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from pathlib import Path
+
+from . import config
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    created_at TEXT,
+    model TEXT,
+    suite_hash TEXT,
+    config_fp TEXT,
+    hardware_fp TEXT,
+    overall REAL,
+    pass1 REAL,
+    pass_k REAL,
+    repeats INTEGER,
+    tests INTEGER,
+    errors INTEGER,
+    meta_json TEXT
+);
+CREATE TABLE IF NOT EXISTS attempts (
+    run_id TEXT, item_id TEXT, category TEXT, attempt INTEGER,
+    score REAL, error TEXT, latency_s REAL, ttft_s REAL, tok_per_s REAL,
+    prompt_tokens INTEGER, completion_tokens INTEGER, finish_reason TEXT,
+    PRIMARY KEY (run_id, item_id, attempt)
+);
+CREATE TABLE IF NOT EXISTS checks (
+    run_id TEXT, item_id TEXT, category TEXT, attempt INTEGER,
+    name TEXT, passed INTEGER, skipped INTEGER, detail TEXT
+);
+CREATE TABLE IF NOT EXISTS items (
+    suite_hash TEXT, category TEXT, item_id TEXT, version INTEGER, file_hash TEXT,
+    PRIMARY KEY (suite_hash, category, item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_runs_model ON runs(model);
+CREATE INDEX IF NOT EXISTS idx_attempts_run ON attempts(run_id);
+"""
+
+
+def db_path() -> Path:
+    config.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    return config.RESULTS_DIR / "index.db"
+
+
+def connect() -> sqlite3.Connection:
+    con = sqlite3.connect(db_path())
+    con.execute("PRAGMA journal_mode=WAL")
+    con.executescript(SCHEMA)
+    return con
+
+
+class RunStore:
+    """Schreibt Ereignisse und indiziert den Lauf am Ende."""
+
+    def __init__(self, run_dir: Path):
+        self.dir = run_dir
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.events_path = self.dir / "events.jsonl"
+        self._events = 0
+
+    def event(self, kind: str, **payload) -> None:
+        record = {"ts": round(time.time(), 3), "kind": kind, **payload}
+        with self.events_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        self._events += 1
+
+    def write_manifest(self, manifest: dict) -> None:
+        (self.dir / "manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def write_summary(self, summary: dict) -> None:
+        (self.dir / "summary.json").write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def index(self, summary: dict) -> None:
+        con = connect()
+        try:
+            agg = summary.get("aggregate", {})
+            meta = summary.get("meta", {})
+            con.execute(
+                "INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    summary["run_id"], meta.get("started", ""), summary["model"],
+                    meta.get("suite_hash", ""), meta.get("config_fp", ""),
+                    meta.get("hardware_fp", ""), agg.get("overall"),
+                    agg.get("pass1"), agg.get("pass_k"),
+                    meta.get("repeats", 1), agg.get("tests", 0), agg.get("errors", 0),
+                    json.dumps(meta, ensure_ascii=False),
+                ),
+            )
+            con.execute("DELETE FROM attempts WHERE run_id = ?", (summary["run_id"],))
+            con.execute("DELETE FROM checks WHERE run_id = ?", (summary["run_id"],))
+            for res in summary.get("results", []):
+                for att in res.get("attempts", []):
+                    con.execute(
+                        "INSERT OR REPLACE INTO attempts VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (
+                            summary["run_id"], res["id"], res["category"], att["attempt"],
+                            att.get("score"), att.get("error"), att.get("latency_s"),
+                            att.get("ttft_s"), att.get("tok_per_s"),
+                            att.get("prompt_tokens"), att.get("completion_tokens"),
+                            att.get("finish_reason"),
+                        ),
+                    )
+                    for chk in att.get("checks", []):
+                        con.execute(
+                            "INSERT INTO checks VALUES (?,?,?,?,?,?,?,?)",
+                            (
+                                summary["run_id"], res["id"], res["category"], att["attempt"],
+                                chk["check"], int(bool(chk["passed"])), int(bool(chk["skipped"])),
+                                chk.get("detail", ""),
+                            ),
+                        )
+            con.commit()
+        finally:
+            con.close()
+
+
+def record_items(suite_hash: str, items: list[dict]) -> None:
+    con = connect()
+    try:
+        for it in items:
+            con.execute(
+                "INSERT OR REPLACE INTO items VALUES (?,?,?,?,?)",
+                (suite_hash, it["category"], it["id"], it.get("version", 1), it.get("file_hash", "")),
+            )
+        con.commit()
+    finally:
+        con.close()
+
+
+def recent_runs(limit: int = 20) -> list[dict]:
+    if not db_path().exists():
+        return []
+    con = connect()
+    try:
+        rows = con.execute(
+            "SELECT id, model, created_at, overall, pass1, pass_k, tests FROM runs "
+            "ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    finally:
+        con.close()
+    return [
+        {"run_id": r[0], "model": r[1], "started": r[2], "overall": r[3],
+         "pass1": r[4], "pass_k": r[5], "tests": r[6]}
+        for r in rows
+    ]

@@ -39,10 +39,15 @@ Ladezeit: 2–4 Minuten (33 GB, mmap).
 ```powershell
 .\.venv\Scripts\python.exe -m sanebench run --profile quick      # 2 Kategorien, 2 Tests
 .\.venv\Scripts\python.exe -m sanebench run --profile full       # alles
+.\.venv\Scripts\python.exe -m sanebench run --repeat 2 --profile quick   # pass^k (doppelt so lang)
 .\.venv\Scripts\python.exe -m sanebench run --categories coding --test pb-console-hello
 ```
 
-Laufzeit: `full` ca. 15–30 min (Long-Context-Prefill auf CPU-offload ist der Engpass).
+Laufzeit: `full` ca. 15–30 min; `--repeat 3` etwa dreifach (Long-Context-Prefill ist der Engpass).
+
+**Hinweis:** Studio kann Modelle zwischendurch entladen (UI-Aktion, Idle). Der Runner prüft vor
+jedem Test und lädt mit den beim Start erfassten Parametern nach; bei „No model loaded" wird ein
+Versuch wiederholt.
 
 ## 5. Ergebnisse ansehen
 
@@ -55,6 +60,7 @@ results\<run-id>\raw\...          # Prompt + Antwort + Checks je Test
 ```powershell
 .\.venv\Scripts\python.exe -m sanebench report --list
 .\.venv\Scripts\python.exe -m sanebench report --compare latest
+.\.venv\Scripts\python.exe -m sanebench replay --run latest   # Checks offline neu bewerten
 Start-Process "results\<run-id>\dashboard.html"
 ```
 

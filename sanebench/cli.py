@@ -75,15 +75,69 @@ def cmd_run(args) -> int:
         limit=limit,
         max_tokens_override=args.max_tokens,
         test_ids=args.test,
+        repeats=args.repeat,
     )
     out = runner.save(run_obj)
     md_path, html_path = report.write_reports(run_obj.run_id)
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     print()
-    print(f"Gesamtwertung: {summary['aggregate']['overall']}")
+    print(f"Gesamtwertung: {summary['aggregate']['overall']}  "
+          f"pass^k: {summary['aggregate']['pass_k']}  "
+          f"CI: {summary['aggregate']['ci']}")
     print(f"Report:    {md_path}")
     print(f"Dashboard: {html_path}")
     return 0 if not summary["aggregate"]["errors"] else 3
+
+
+def cmd_replay(args) -> int:
+    """Bewertet gespeicherte Antworten mit der aktuellen Check-Engine neu (ohne Modell)."""
+    from .checks import run_checks
+    from .runner import aggregate
+    from .stats import pass_flags
+    from .studio import ChatResult
+
+    run_dir = report.find_run(args.run)
+    summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    old_overall = summary["aggregate"]["overall"]
+    changes = []
+    new_results = []
+
+    for res in summary["results"]:
+        suite = config.load_suite(res["category"])
+        test = next((t for t in suite["tests"] if t["id"] == res["id"]), None)
+        if not test:
+            continue
+        raw_path = run_dir / "raw" / res["category"] / f"{res['id']}.json"
+        if not raw_path.exists():
+            continue
+        raw = json.loads(raw_path.read_text(encoding="utf-8"))
+        scores = []
+        for att in raw.get("attempts", []):
+            resp = att.get("response", {})
+            cr = ChatResult(text=resp.get("text", ""), reasoning=resp.get("reasoning", ""),
+                            tool_calls=resp.get("tool_calls") or [],
+                            usage=resp.get("usage") or {})
+            checks = run_checks(test.get("checks"), cr, test)
+            scored = [c for c in checks if not c["skipped"]]
+            passed = [c for c in scored if c["passed"]]
+            scores.append((len(passed) / len(scored)) if scored else None)
+        pass1, passk = pass_flags(scores)
+        if abs((res.get("score") or 0) - pass1) > 1e-9 or abs((res.get("pass_k") or 0) - passk) > 1e-9:
+            changes.append((res["category"], res["id"], res.get("score"), pass1, res.get("pass_k"), passk))
+        new_results.append({"id": res["id"], "category": res["category"],
+                            "weight": res.get("weight", 1.0), "score": pass1, "pass_k": passk,
+                            "attempts": []})
+
+    agg = aggregate(new_results)
+    print(f"Replay: {run_dir.name}")
+    print(f"  alt: {old_overall}   neu: {agg['overall']}   pass^k: {agg['pass_k']}")
+    if not changes:
+        print("  keine Änderung – Checks und Antworten sind konsistent.")
+        return 0
+    print(f"  {len(changes)} geänderte Tests:")
+    for cat, tid, old1, new1, oldk, newk in changes[:25]:
+        print(f"    {cat}/{tid}: pass@1 {old1} -> {new1:.3f}, pass^k {oldk} -> {newk:.0f}")
+    return 0
 
 
 def cmd_report(args) -> int:
@@ -121,8 +175,13 @@ def main(argv=None) -> int:
     sp.add_argument("--categories", help="Kommagetrennte Kategorien")
     sp.add_argument("--limit", type=int, help="Max. Tests pro Kategorie")
     sp.add_argument("--test", help="Kommagetrennte Test-IDs (Filter innerhalb der Kategorien)")
+    sp.add_argument("--repeat", type=int, default=1, help="Versuche je Test für pass^k (Default 1)")
     sp.add_argument("--max-tokens", type=int, help="max_tokens für alle Tests überschreiben")
     sp.set_defaults(func=cmd_run)
+
+    sp = sub.add_parser("replay", help="Gespeicherte Antworten offline neu bewerten")
+    sp.add_argument("--run", default="latest")
+    sp.set_defaults(func=cmd_replay)
 
     sp = sub.add_parser("report", help="Report/Dashboard neu bauen")
     sp.add_argument("--run", default="latest")

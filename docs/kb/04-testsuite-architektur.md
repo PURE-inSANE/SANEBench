@@ -26,7 +26,10 @@ suites/*.yaml ──► config.load_suite ──► runner.collect_tests ──�
 | `checks.py` | 19 Check-Typen, Mini-JSON-Schema-Validator, PureBasic-Compile | `run_checks(specs, result, test)` |
 | `runner.py` | Testauswahl, Prompt-Generatoren (Needle), Ausführung, Aggregation, Persistenz | `run`, `save`, `collect_tests`, `build_needle` |
 | `report.py` | Markdown-Report, HTML-Dashboard (inline, ohne CDN), Run-Vergleich | `write_reports`, `compare`, `list_runs` |
-| `cli.py` | `models`, `load`, `run`, `report` | `main(argv)` |
+| `hashes.py` | Suite-, Config- und Hardware-Fingerprints | `suite_hashes`, `config_fingerprint`, `hardware_fingerprint` |
+| `store.py` | Event-Log (`events.jsonl`), Manifest, SQLite-Index | `RunStore`, `connect`, `record_items`, `recent_runs` |
+| `stats.py` | Wilson-Intervall, pass@1/pass^k, gewichtete Mittel | `wilson_interval`, `pass_flags`, `weighted_mean` |
+| `cli.py` | `models`, `load`, `run`, `replay`, `report` | `main(argv)` |
 
 ## Ergebnisformat
 
@@ -48,6 +51,27 @@ suites/*.yaml ──► config.load_suite ──► runner.collect_tests ──�
 
 Rohdaten pro Test (`raw/…json`) enthalten zusätzlich Prompt, komplette Antwort, Reasoning
 und Tool-Calls – damit lässt sich jede Bewertung nachträglich prüfen, ohne neu zu inferieren.
+
+## Lauf-Verzeichnis (Paket 1, umgesetzt)
+
+```
+runs/<run_id>/
+  manifest.json     # suite_hash, item_hashes, config_fp, hardware_fp, repeats, inference
+  events.jsonl      # run_start, attempt, run_end (append-only)
+  summary.json      # Aggregate inkl. pass@1, pass^k, Wilson-CI
+  report.md
+  dashboard.html
+  raw/<kat>/<id>.json
+results/index.db    # SQLite: runs, attempts, checks, items
+```
+
+`run_id = <zeit>_<modell>_<config_fp[:8]>` – gleiche Zahlen nur bei gleicher Config vergleichen.
+
+`pass@1` = Mittel der Versuchsscores (Qualität), `pass^k` = 1.0 nur wenn **alle** k Versuche
+voll bestanden (Zuverlässigkeit). Das 95 %-CI ist ein Wilson-Intervall über die Items.
+
+`replay` bewertet gespeicherte Antworten mit der aktuellen Check-Engine neu – ohne Modell, damit
+Check-Änderungen nachvollziehbar bleiben.
 
 ## Erweiterungspunkte
 
