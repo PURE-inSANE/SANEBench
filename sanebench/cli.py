@@ -537,6 +537,21 @@ def cmd_report(args) -> int:
     return 0
 
 
+def cmd_leaderboard(args) -> int:
+    from . import leaderboard
+
+    results = Path(args.results)
+    if args.json:
+        payload = leaderboard.to_json(leaderboard.rank(leaderboard.collect_entries(results)))
+        print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+    json_path, html_path = leaderboard.build(results, Path(args.out))
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    print(t("leaderboard.paths", json=json_path, html=html_path))
+    print(t("leaderboard.count", count=len(payload.get("entries") or [])))
+    return 0
+
+
 def main(argv=None) -> int:
     # Windows-Konsole auf UTF-8 schalten, sonst scheitern Umlaute/Pfeile in Reports.
     try:
@@ -645,6 +660,13 @@ def main(argv=None) -> int:
     sp.add_argument("--list", action="store_true", help="Alle Runs auflisten")
     sp.add_argument("--compare", nargs="+", help="Runs vergleichen (IDs oder 'latest')")
     sp.set_defaults(func=cmd_report)
+
+    sp = sub.add_parser("leaderboard", help="Statisches Leaderboard (JSON + HTML) bauen")
+    sp.add_argument("--results", default=str(config.RESULTS_DIR),
+                    help="Verzeichnis mit results/<run>/summary.json")
+    sp.add_argument("--out", default="site", help="Zielverzeichnis (Default: site/)")
+    sp.add_argument("--json", action="store_true", help="nur JSON auf stdout")
+    sp.set_defaults(func=cmd_leaderboard)
 
     sp = sub.add_parser("parity", help="Runs vergleichen (Backend-Parität, Alias auf report --compare)")
     sp.add_argument("--runs", nargs="+", metavar="RUN",

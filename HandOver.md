@@ -19,7 +19,7 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 
 ## 2. Aktueller Stand
 
-Stand 2026-12-05: **103 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API getestet.
+Stand 2026-12-05: **111 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API getestet.
 
 | Paket | Status |
 |---|---|
@@ -28,7 +28,7 @@ Stand 2026-12-05: **103 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 | 3 Autotune + Dauerprognose | fertig |
 | 4 Visuell 2D (`image_spec`, Pillow, spec.json) | fertig; 3D-Silhouette (4b) umgesetzt, headless `skipped` |
 | 5 GUI Stufe 1 (Läufe, Filter, Drilldown) | fertig |
-| 6 Publish/Verify (Bundles, Checksums) | Kern fertig; Leaderboard offen |
+| 6 Publish/Verify (Bundles, Checksums) | fertig (Leaderboard statisch) |
 | 8 GUI Stufe 2 (Setup, Autotune, Publish, API) | fertig |
 | 9 Agenten-Modus (AGENTS.md, Skill, agent, Review-Schema) | fertig |
 | 10 Soft-Judge (Rubric, Stichprobe, soft_score) | fertig |

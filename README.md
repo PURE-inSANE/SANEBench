@@ -44,6 +44,9 @@ python -m venv .venv
 # Report + Dashboard neu bauen
 .\.venv\Scripts\python.exe -m sanebench report --run latest
 
+# Statisches Leaderboard (JSON + HTML, Trust-Badges) für GitHub Pages
+.\.venv\Scripts\python.exe -m sanebench leaderboard --out site
+
 # Lokale Web-UI: Läufe, Setup, Autotune, Publish
 .\.venv\Scripts\python.exe -m sanebench ui --port 8420
 
@@ -60,6 +63,12 @@ python -m venv .venv
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
+
+`sanebench leaderboard --out site` baut aus allen Läufen ein statisches Leaderboard
+(`site/leaderboard.json` + `site/index.html`) mit Trust-/Reproduktions-Badges. Die Dateien sind
+eigenständig (keine externen Assets) und können unverändert über GitHub Pages veröffentlicht
+werden; `community`/`self_reported` Einträge bleiben sichtbar, sind aber als nicht auditiert
+markiert.
 
 Die lokale Web-UI (`sanebench ui`, bindet standardmäßig nur an `127.0.0.1`) zeigt unter `/` die
 Läufe mit Filter, unter `/setup` Hardware, aktives Modell samt Offload, Werkzeugstatus und Pfade,
@@ -97,8 +106,9 @@ results/           Messläufe (nicht versioniert)
 extensions/        Community-Extensions (Manifest + Items, getrennt vom Core-Score)
 ```
 
-Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes), `agent` (Anleitung für
-fremde Agenten), `backends` (OpenAI-kompatible Server prüfen) und `parity` (Runs vergleichen).
+Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes), `leaderboard` (statisch für
+Pages), `agent` (Anleitung für fremde Agenten), `backends` (OpenAI-kompatible Server prüfen) und
+`parity` (Runs vergleichen).
 
 Jedes OpenAI-kompatible Backend (llama.cpp, Ollama, LM Studio, vLLM) lässt sich über eine Basis-URL
 ansprechen; Studio bleibt der Default:

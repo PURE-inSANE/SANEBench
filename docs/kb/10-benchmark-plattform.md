@@ -122,3 +122,25 @@ Run → publish bundle (manifest + summary + events, zstd)
 - **Bundles** liegen als GitHub-Releases, Rohdaten optional als HF-Dataset.
 - **Pages** rendert statisch: Tabelle, Pareto (Score vs. tok/s), Account-Seiten.
 - **Privacy:** `--public-bundle` entfernt Pfade, Hostnamen, Usernamen.
+
+## 8. Leaderboard – Status
+
+**Umgesetzt (Paket 6), statisch für GitHub Pages.** `sanebench leaderboard` liest alle
+`results/**/summary.json` (plus `manifest.json` für Trust/Reproduktion) und schreibt
+`leaderboard.json` und `index.html` – ohne Server, ohne externe Assets oder CDNs.
+
+```powershell
+.\.venv\Scripts\python.exe -m sanebench leaderboard --results results --out site
+.\.venv\Scripts\python.exe -m sanebench leaderboard --json
+```
+
+- **Sortierung:** `pass^k` (sonst `overall`) absteigend, dann `overall`, dann Modellname.
+- **JSON:** `schema_version: 1`, `generated_at` (jüngster Lauf), `entries[]` mit
+  `run_id`, `model`, `profile`, `overall`, `pass_k`, `ci`, `attempts`, `timestamp`,
+  `trust`, `reproduction`, `energy`, `backend`, `extensions`. Fehlende Felder bleiben `null`.
+- **Trust-Regel:** `community` und `self_reported` werden **nicht entfernt**, sondern mit
+  Warnbadge gezeigt („nicht auditiert"). `editorial`/`audited` erscheinen normal.
+- **Zahlen:** ausschließlich aus `summary.json`/Manifest; keine Schätzung, keine Ableitung
+  aus Modelltexten. Filter (Text, Trust, Reproduktion) laufen als minimales Inline-JS.
+- **Deployment:** `site/` als Pages-Artefakt veröffentlichen; `results/` bleibt unversioniert.
+

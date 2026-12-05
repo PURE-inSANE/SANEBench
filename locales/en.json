@@ -20,6 +20,8 @@
   "verify.ok": "OK: {bundle} – all hashes match, no foreign files.",
   "verify.fail": "ERROR: {count} deviations in {bundle}",
   "verify.problem": "  - {problem}",
+  "leaderboard.paths": "Leaderboard: {json}\nHTML:        {html}",
+  "leaderboard.count": "Entries: {count}",
   "error.studio_unreachable": "Studio unreachable: {error}",
   "error.no_model": "No model active – please load one first."
 }
