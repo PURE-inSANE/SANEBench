@@ -64,6 +64,9 @@ C:\Users\<user>\Scripts\start-qwen4.cmd
 .\.venv\Scripts\python.exe -m sanebench run --profile quick
 .\.venv\Scripts\python.exe -m sanebench run --profile full
 
+# Agentic-Run: Ordner + run.json + Agent-Datei mit Isolation nur fuer diesen Run
+.\.venv\Scripts\python.exe -m sanebench agentic new --test voxel-pagoda-agentic --model "unsloth/Qwen4-35B-A3B-GGUF" --agent-file
+
 # Ergebnisse
 .\.venv\Scripts\python.exe -m sanebench report --list
 Start-Process (Get-ChildItem results\*\dashboard.html | Sort-Object LastWriteTime | Select-Object -Last 1)
@@ -151,3 +154,4 @@ Sofortmaßnahmen unabhängig davon:
 | 2026-12-05 | Benutzerhandbuch (Markdown + PDF) und `tools/build_docs.py` |
 | 2026-12-05 | Agenten-Modus + Soft-Judge (KB 12, Pakete 9/10) und Community-Extensions + „useless"-Feedback (KB 13, Pakete 11/12) |
 | 2026-12-05 | Umbenennung in **SANEBench** (Paket `sanebench`, CLI `sanebench`), Pakete 13–16 (Energie, Canary, Parität, i18n) |
+| 2026-12-05 | Agentic-Run-Ordner: `agentic new/finish/list`, `run.json` (Zeit_Test_Modell, UTC, Artefakte) und Agent-Datei mit exakter Isolation pro Run |

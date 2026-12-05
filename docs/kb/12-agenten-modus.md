@@ -168,10 +168,63 @@ Frontmatter per V2-`permissions` eingeschraenkt:
 Regeln (last match wins): erst `{action:"*",resource:"*",effect:"deny"}`, danach die
 Ausnahmen. `steps` begrenzt die Runden (Orchestrator 20, Worker 4).
 
-Der Run-Ordner wird **pro Test** angelegt (`agentic_runs/<test>_<modell>/`). Wer es noch
-strenger braucht, kopiert die Agent-Datei und setzt den Pfad exakt auf diesen Ordner statt
-auf `agentic_runs/**`. Der Test selbst bekommt nur den Ordnerpfad im Prompt – kein
-Projektwissen, keine Doku, keine Suite.
+### Run-Ordner: Schema und exakte Isolation pro Run
+
+Jeder agentic Run bekommt einen eigenen, eindeutigen und sortierbaren Ordner. Der
+Zeitstempel ist **lokal** (wie `results/`), UTC steht zusätzlich in `run.json`:
+
+```
+agentic_runs/<YYYYMMDD-HHMMSS>_<test-slug>_<modell-slug>[_<4-hex-hash>]
+```
+
+| Teil | Regel | Beispiel |
+|---|---|---|
+| Zeit | lokal, `YYYYMMDD-HHMMSS` | `20261205-114500` |
+| `test-slug` | aus Test-/Item-ID: lowercase, nicht-alphanumerisch → `-`, max. 24 Zeichen; Endungen `-agentic`/`-purebasic`/`-html` entfernen | `voxel-pagoda-agentic` → `voxel-pagoda` |
+| `modell-slug` | letzter Pfadteil, Endung `-GGUF` entfernen, lowercase, max. 24 Zeichen | `unsloth/Qwen4-35B-A3B-GGUF` → `qwen4-35b-a3b` |
+| Kollision | Ordner existiert → `-<sha1(name)[:4]>`; existiert der auch → `-2`, `-3`, … | `…_voxel-pagoda_qwen4-35b-a3b-1a2b-2` |
+
+Beispielordner: `agentic_runs/20261205-114500_voxel-pagoda_qwen4-35b-a3b/`.
+
+`agentic new` legt den Ordner an und schreibt `run.json` (UTF-8, sortierte Keys):
+
+```json
+{
+  "artifacts": [],
+  "mode": "delegated",
+  "model": "unsloth/Qwen4-35B-A3B-GGUF",
+  "model_slug": "qwen4-35b-a3b",
+  "permissions": [
+    {"action": "*", "resource": "agentic_runs/<name>/**", "effect": "allow"}
+  ],
+  "run_dir": "agentic_runs/<name>",
+  "schema_version": 1,
+  "started_local": "2026-12-05T11:45:00",
+  "started_utc": "2026-12-05T10:45:00Z",
+  "status": "created",
+  "test": "voxel-pagoda-agentic",
+  "test_slug": "voxel-pagoda"
+}
+```
+
+`agentic finish` ergänzt `finished_local`, `finished_utc`, `status`, `elapsed_s`, `tokens`
+und `artifacts` (nur tatsächlich vorhandene Dateien, relativ, keine Schätzung) und schreibt
+atomar. `agentic list` zeigt ausschließlich Werte aus `run.json`.
+
+```powershell
+.\.venv\Scripts\python.exe -m sanebench agentic new --test voxel-pagoda-agentic --model "unsloth/Qwen4-35B-A3B-GGUF" --agent-file
+.\.venv\Scripts\python.exe -m sanebench agentic finish agentic_runs/<name> --status ok --elapsed 300 --tokens 12000
+.\.venv\Scripts\python.exe -m sanebench agentic list
+```
+
+Mit `--agent-file` entsteht `voxel-orchestrator-<runname>.md` (Agent-ID = Dateiname) in
+`~/.config/opencode/agents/`. Die Datei übernimmt Shell- und `voxel-worker`-Regeln aus der
+Basisdatei und ersetzt `read`/`edit`/`glob` durch **genau eine** Regel:
+`agentic_runs/<runname>/**`. Damit ist der Agent auf diesen einen Run festgelegt – nicht auf
+alle Runs. Der Body nennt den absoluten Ordnerpfad. Den Agenten dann mit seiner ID starten.
+
+Der Test selbst bekommt nur den Ordnerpfad im Prompt – kein Projektwissen, keine Doku,
+keine Suite. `run.json` ist die einzige Quelle für Dauer, Tokens und Artefakte.
 
 Wichtig: Die Einschraenkung gilt fuer **neue** Subagenten-Sessions. Laufende Sessions
 behalten ihre geladenen Regeln; im Zweifel `/reload` oder `opencode service restart`.

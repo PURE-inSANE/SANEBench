@@ -66,6 +66,11 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m sanebench agent
 .\.venv\Scripts\python.exe -m sanebench agent --json
 
+# Agentic-Run-Ordner (Zeit_Test_Modell) + Agent-Datei mit exakter Isolation
+.\.venv\Scripts\python.exe -m sanebench agentic new --test voxel-pagoda-agentic --model "unsloth/Qwen4-35B-A3B-GGUF" --agent-file
+.\.venv\Scripts\python.exe -m sanebench agentic list
+.\.venv\Scripts\python.exe -m sanebench agentic finish agentic_runs/<name> --status ok --elapsed 300 --tokens 12000
+
 # Community-Extensions: Registry, Installation, Einreichen, Bewerten
 .\.venv\Scripts\python.exe -m sanebench ext list
 .\.venv\Scripts\python.exe -m sanebench ext search purebasic
@@ -134,8 +139,8 @@ registry/          Statische Registry (index.json mit IDs, URLs und SHA-256)
 ```
 
 Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes), `leaderboard` (statisch für
-Pages), `agent` (Anleitung für fremde Agenten), `backends` (OpenAI-kompatible Server prüfen) und
-`parity` (Runs vergleichen).
+Pages), `agent` (Anleitung für fremde Agenten), `agentic` (Run-Ordner + Isolation pro Run),
+`backends` (OpenAI-kompatible Server prüfen) und `parity` (Runs vergleichen).
 
 Jedes OpenAI-kompatible Backend (llama.cpp, Ollama, LM Studio, vLLM) lässt sich über eine Basis-URL
 ansprechen; Studio bleibt der Default:

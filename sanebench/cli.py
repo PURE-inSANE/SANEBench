@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import backends, config, i18n, parity, report, runner
+from . import agentic_run, backends, config, i18n, parity, report, runner
 from .i18n import t
 from .studio import Studio, StudioError
 
@@ -407,6 +407,113 @@ def cmd_agent(args) -> int:
     return 0
 
 
+def _agentic_duration(value) -> str:
+    if value is None:
+        return "-"
+    try:
+        return f"{float(value):.0f}s"
+    except (TypeError, ValueError):
+        return "-"
+
+
+def _agentic_tokens(value) -> str:
+    return "-" if value is None else str(value)
+
+
+def cmd_agentic_new(args) -> int:
+    """Neuen Run-Ordner mit run.json anlegen (optional Agent-Datei)."""
+    try:
+        run = agentic_run.create_run(args.test_id, args.model, mode=args.mode,
+                                     root=Path(args.root))
+    except ValueError as exc:
+        print(f"Fehlermeldung: {exc}")
+        return 2
+    run_json = json.loads(Path(run["run_json"]).read_text(encoding="utf-8"))
+
+    agent = None
+    if args.agent_file:
+        try:
+            path = agentic_run.write_agent_file(Path(run["dir"]))
+        except (ValueError, OSError) as exc:
+            print(f"Agent-Datei nicht erstellt: {exc}")
+            return 2
+        agent = {"id": path.stem, "path": str(path)}
+
+    if args.json:
+        payload = {"dir": str(run["dir"]), "name": run["name"],
+                   "run": run_json, "agent": agent}
+        print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+
+    print(f"Run-Ordner: {run_json['run_dir']}")
+    print(f"run.json:   {run_json['run_dir']}/run.json")
+    if agent:
+        print(f"Agent:      {agent['id']}  ({agent['path']})")
+    return 0
+
+
+def cmd_agentic_finish(args) -> int:
+    """run.json eines Runs um Abschlussfelder ergaenzen."""
+    try:
+        payload = agentic_run.finish_run(args.run_dir, status=args.status,
+                                         elapsed_s=args.elapsed, tokens=args.tokens)
+    except (ValueError, OSError) as exc:
+        print(f"Fehlermeldung: {exc}")
+        return 2
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+    print(f"Run:      {payload.get('run_dir')}")
+    print(f"Status:   {payload.get('status')}")
+    print(f"Dauer:    {_agentic_duration(payload.get('elapsed_s'))}")
+    print(f"Tokens:   {_agentic_tokens(payload.get('tokens'))}")
+    print(f"Artefakte: {len(payload.get('artifacts') or [])}")
+    return 0
+
+
+def cmd_agentic_list(args) -> int:
+    """Alle Runs mit run.json tabellarisch zeigen (nur Werte aus run.json)."""
+    root = Path(args.root)
+    entries = []
+    if root.is_dir():
+        for path in sorted(root.iterdir(), key=lambda p: p.name):
+            run_json = path / "run.json"
+            if not run_json.is_file():
+                continue
+            try:
+                entries.append(json.loads(run_json.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                continue
+    if args.json:
+        print(json.dumps(entries, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+
+    rows = [{
+        "time": str(e.get("started_local") or "-"),
+        "test": str(e.get("test_slug") or e.get("test") or "-"),
+        "model": str(e.get("model_slug") or e.get("model") or "-"),
+        "status": str(e.get("status") or "-"),
+        "elapsed": _agentic_duration(e.get("elapsed_s")),
+        "tokens": _agentic_tokens(e.get("tokens")),
+    } for e in entries]
+    header = {"time": "Zeit", "test": "Test", "model": "Modell",
+              "status": "Status", "elapsed": "Dauer", "tokens": "Tokens"}
+    widths = {key: max([len(header[key])] + [len(r[key]) for r in rows])
+              for key in header}
+    print(f"{header['time']:<{widths['time']}}  {header['test']:<{widths['test']}}  "
+          f"{header['model']:<{widths['model']}}  {header['status']:<{widths['status']}}  "
+          f"{header['elapsed']:>{widths['elapsed']}}  {header['tokens']:>{widths['tokens']}}")
+    print(f"{'-' * widths['time']}  {'-' * widths['test']}  {'-' * widths['model']}  "
+          f"{'-' * widths['status']}  {'-' * widths['elapsed']}  {'-' * widths['tokens']}")
+    for r in rows:
+        print(f"{r['time']:<{widths['time']}}  {r['test']:<{widths['test']}}  "
+              f"{r['model']:<{widths['model']}}  {r['status']:<{widths['status']}}  "
+              f"{r['elapsed']:>{widths['elapsed']}}  {r['tokens']:>{widths['tokens']}}")
+    if not rows:
+        print("(keine Runs mit run.json)")
+    return 0
+
+
 def cmd_ext_list(args) -> int:
     """Verfügbare Community-Extensions tabellarisch anzeigen."""
     from . import extensions as extmod
@@ -800,6 +907,33 @@ def main(argv=None) -> int:
     sp.add_argument("--json", action="store_true", help="maschinenlesbare Anleitung")
     sp.add_argument("--plan", action="store_true", help="nur Plan (Dry-Run), keine Aktionen")
     sp.set_defaults(func=cmd_agent)
+
+    sp = sub.add_parser("agentic", help="Agentic-Run-Ordner verwalten")
+    agsub = sp.add_subparsers(dest="agentic_cmd", required=True)
+
+    sel = agsub.add_parser("new", help="Run-Ordner und run.json anlegen")
+    sel.add_argument("--test", dest="test_id", required=True,
+                     help="Test-/Item-ID, z. B. voxel-pagoda-agentic")
+    sel.add_argument("--model", required=True, help="Modell-ID, z. B. unsloth/Qwen4-35B-A3B-GGUF")
+    sel.add_argument("--mode", choices=list(agentic_run.MODES), default="delegated")
+    sel.add_argument("--root", default="agentic_runs", help="Wurzelverzeichnis (Default: agentic_runs)")
+    sel.add_argument("--agent-file", action="store_true",
+                     help="Agent-Datei mit exakter Isolation fuer diesen Run schreiben")
+    sel.add_argument("--json", action="store_true", help="maschinenlesbar")
+    sel.set_defaults(func=cmd_agentic_new)
+
+    sel = agsub.add_parser("finish", help="run.json um Abschlussfelder ergaenzen")
+    sel.add_argument("run_dir", help="Run-Ordner (agentic_runs/<name>)")
+    sel.add_argument("--status", choices=["ok", "failed", "timeout"], default="ok")
+    sel.add_argument("--elapsed", type=float, help="Dauer in Sekunden")
+    sel.add_argument("--tokens", type=int, help="Tokenzahl aus dem Lauf")
+    sel.add_argument("--json", action="store_true", help="maschinenlesbar")
+    sel.set_defaults(func=cmd_agentic_finish)
+
+    sel = agsub.add_parser("list", help="Runs aus run.json tabellarisch zeigen")
+    sel.add_argument("--root", default="agentic_runs", help="Wurzelverzeichnis (Default: agentic_runs)")
+    sel.add_argument("--json", action="store_true", help="maschinenlesbar")
+    sel.set_defaults(func=cmd_agentic_list)
 
     sp = sub.add_parser("report", help="Report/Dashboard neu bauen")
     sp.add_argument("--run", default="latest")
