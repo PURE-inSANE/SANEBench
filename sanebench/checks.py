@@ -146,6 +146,11 @@ PURECOMPILER_CANDIDATES = [
     r"C:\Program Files (x86)\PureBasic\Compilers\pbcompiler.exe",
     r"C:\PureBasic\Compilers\pbcompiler.exe",
 ]
+PURECOMPILER_GLOBS = [
+    r"C:\Program Files\PureBasic*\Compilers\pbcompiler.exe",
+    r"C:\Program Files (x86)\PureBasic*\Compilers\pbcompiler.exe",
+    r"C:\ProgramData\PureBasic*\Compilers\pbcompiler.exe",
+]
 
 
 def find_pbcompiler() -> str | None:
@@ -155,13 +160,18 @@ def find_pbcompiler() -> str | None:
     for cand in PURECOMPILER_CANDIDATES:
         if Path(cand).exists():
             return cand
+    import glob as _glob
+    for pattern in PURECOMPILER_GLOBS:
+        for match in sorted(_glob.glob(pattern), reverse=True):
+            if Path(match).exists():
+                return match
     return shutil.which("pbcompiler")
 
 
 # --------------------------------------------------------------------------
 # Check-Dispatch
 # --------------------------------------------------------------------------
-def run_check(spec: dict, result: ChatResult, test: dict) -> dict:
+def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = None) -> dict:
     """Führt genau einen Check aus."""
     (name, arg), = spec.items()
     text = result.text or ""
@@ -276,7 +286,7 @@ def run_check(spec: dict, result: ChatResult, test: dict) -> dict:
             src = Path(td) / "check.pb"
             src.write_text(code, encoding="utf-8")
             exe = Path(td) / "check.exe"
-            cmd = [compiler, "/CONSOLE", f"/OUTPUT={exe}", str(src)]
+            cmd = [compiler, "/CONSOLE", "/EXE", str(exe), str(src)]
             try:
                 proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             except subprocess.TimeoutExpired:
@@ -286,6 +296,38 @@ def run_check(spec: dict, result: ChatResult, test: dict) -> dict:
                 return ok("kompiliert")
             first = next((ln for ln in out.splitlines() if ln.strip()), "")
             return bad(f"Compiler-Fehler: {first[:160]}")
+    if name == "exec_compile":
+        ex = (ctx or {}).get("exec")
+        if not ex:
+            return skip("kein Exec-Kontext (kein exec-Block oder leerer Code)")
+        if not ex.available:
+            return skip(ex.error or "Runtime fehlt")
+        return ok("kompiliert") if ex.compiled else bad((ex.compile_output or ex.error or "Compiler-Fehler")[:300])
+    if name == "exec_run":
+        ex = (ctx or {}).get("exec")
+        if not ex:
+            return skip("kein Exec-Kontext")
+        if not ex.available:
+            return skip(ex.error or "Runtime fehlt")
+        if ex.error and ex.exit_code is None:
+            return bad(ex.error)
+        want = (arg or {}).get("exit_code", 0) if isinstance(arg, dict) else 0
+        return ok(f"exit={ex.exit_code}") if ex.exit_code == want else bad(
+            f"exit={ex.exit_code}, erwartet {want}; stderr={ex.stderr[:120]}")
+    if name == "exec_stdout":
+        ex = (ctx or {}).get("exec")
+        if not ex:
+            return skip("kein Exec-Kontext")
+        if not ex.available:
+            return skip(ex.error or "Runtime fehlt")
+        pattern = arg if isinstance(arg, str) else (arg or {}).get("regex", "")
+        m = re.search(pattern, ex.stdout or "", re.I | re.S)
+        return ok(m.group(0)[:80]) if m else bad(f"Muster {pattern!r} nicht in stdout: {(ex.stdout or '')[:120]!r}")
+    if name == "exec_stderr_empty":
+        ex = (ctx or {}).get("exec")
+        if not ex:
+            return skip("kein Exec-Kontext")
+        return ok() if not (ex.stderr or "").strip() else bad(f"stderr: {ex.stderr[:200]}")
     if name == "metrics":
         return {"check": "metrics", "passed": True, "skipped": False,
                 "detail": f"{result.tok_per_s:.1f} tok/s, "
@@ -294,5 +336,5 @@ def run_check(spec: dict, result: ChatResult, test: dict) -> dict:
     return {"check": name, "passed": False, "skipped": True, "detail": f"unbekannter Check '{name}'"}
 
 
-def run_checks(specs, result: ChatResult, test: dict) -> list[dict]:
-    return [run_check(spec, result, test) for spec in (specs or [])]
+def run_checks(specs, result: ChatResult, test: dict, ctx: dict | None = None) -> list[dict]:
+    return [run_check(spec, result, test, ctx) for spec in (specs or [])]

@@ -11,22 +11,18 @@ Sprachen – umgekehrt gilt das nicht.
 
 ## Compiler-Check
 
-`sanebench/checks.py::find_pbcompiler` sucht in dieser Reihenfolge:
+\sanebench/checks.py::find_pbcompiler\ sucht in dieser Reihenfolge:
 
-1. `%PBCOMPILER%`
-2. `C:\Program Files\PureBasic\Compilers\pbcompiler.exe`
-3. `C:\Program Files (x86)\PureBasic\Compilers\pbcompiler.exe`
-4. `C:\PureBasic\Compilers\pbcompiler.exe`
-5. `pbcompiler` im `PATH`
+1. \%PBCOMPILER%2. \C:\Program Files\PureBasic\Compilers\pbcompiler.exe3. \C:\Program Files (x86)\PureBasic\Compilers\pbcompiler.exe4. \C:\PureBasic\Compilers\pbcompiler.exe5. Glob \C:\Program Files\PureBasic*\Compilers\pbcompiler.exe\ (erkennt z. B. \PureBasic_6.41\)
+6. \pbcompiler\ im \PATH
+**Status:** installiert unter \C:\Program Files\PureBasic_6.41\Compilers\pbcompiler.exe(PureBasic 6.41) -> Compile- und Run-Checks sind aktiv.
 
-**Status:** auf diesem System aktuell **nicht installiert** → alle Compile-Checks werden
-`skipped`. Der Testaufruf:
+Aufruf (verifiziert): \/CONSOLE /EXE <ziel.exe> <quelle.pb>\ - **nicht** \/OUTPUT\ (unbekannter
+Schalter). Konsolenausgabe erscheint nur mit \OpenConsole()\ im Programm; ohne das bleibt
+\stdout\ leer, auch bei \/CONSOLE\.
 
-```
-pbcompiler /CONSOLE /OUTPUT=<temp>\check.exe <temp>\check.pb
-```
-
-Bestanden = Exitcode 0 und kein `error` in der Ausgabe. Timeout 120 s.
+Bestanden = Compiler-Exit 0, Ziel-EXE existiert, kein \error\ in der Ausgabe. Timeout 60-120 s.
+Danach startet der Executor das Programm und prueft Exitcode/stdout.
 
 ### Was der Check *nicht* prüft
 

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import config, hashes, store
+from . import exec as execmod
 from .checks import run_checks
 from .stats import pass_flags, weighted_mean, wilson_interval
 from .studio import ChatResult, Studio, StudioError
@@ -154,7 +155,20 @@ def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: 
         result = ChatResult()
         error = str(exc)
 
-    checks = run_checks(test.get("checks"), result, test) if not error else []
+    exec_result = None
+    ctx = None
+    exec_spec = test.get("exec")
+    if exec_spec and not error and (result.text or "").strip():
+        ex = execmod.execute(
+            result.text,
+            str(exec_spec.get("runtime", "none")),
+            int(exec_spec.get("timeout_s", 60)),
+            list(exec_spec.get("args") or []),
+        )
+        exec_result = ex.to_dict()
+        ctx = {"exec": ex}
+
+    checks = run_checks(test.get("checks"), result, test, ctx) if not error else []
     scored = [c for c in checks if not c["skipped"]]
     passed = [c for c in scored if c["passed"]]
     score = (len(passed) / len(scored)) if scored else None
@@ -163,6 +177,7 @@ def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: 
         "attempt": attempt,
         "response": result.to_dict(),
         "checks": checks,
+        "exec": exec_result,
         "score": score,
         "error": error,
         "duration_s": round(time.time() - started, 2),
@@ -329,6 +344,7 @@ def save(run_obj: TestRun) -> Path:
                 "score": a["score"],
                 "error": a["error"],
                 "checks": a["checks"],
+                "exec": a.get("exec"),
                 "usage": a["response"].get("usage", {}),
                 "latency_s": a["response"].get("latency_s"),
                 "ttft_s": a["response"].get("ttft_s"),

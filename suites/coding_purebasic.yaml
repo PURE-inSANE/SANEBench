@@ -1,19 +1,25 @@
 name: coding
 description: >
   Code-Qualität mit Schwerpunkt PureBasic 6.41: kompilierbare Programme, korrekte
-  API-Namen, Idiome. Die Compile-Checks werden übersprungen, wenn kein pbcompiler
-  gefunden wird (ENV PBCOMPILER oder Standard-Installationspfad).
+  API-Namen, Idiome. Checks mit `exec_*` laufen, wenn `pbcompiler` gefunden wird
+  (ENV PBCOMPILER oder Standardpfade); sonst `skipped`.
 tests:
   - id: pb-console-hello
     weight: 1.0
     prompt: |
-      Schreibe ein vollständiges PureBasic-Programm, das "Hallo Welt" auf der Konsole ausgibt
-      und auf Enter wartet. Nur Code in einem ```purebasic-Block, keine Erklärung.
-    params: {temperature: 0, max_tokens: 1600}
+      Schreibe ein vollständiges PureBasic-Konsolenprogramm, das "Hallo Welt" ausgibt.
+      Nutze OpenConsole() vor der Ausgabe und kein Input()/WaitWindowEvent().
+      Nur Code in einem ```purebasic-Block, keine Erklärung.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
+    params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
     checks:
-      - purebasic_compile: true
-      - regex: '(?i)PrintN|Print\('
-      - not_contains: '(?i)(#include\s*<iostream>)'
+      - exec_compile: true
+      - exec_run: {exit_code: 0}
+      - exec_stdout:
+          regex: 'Hallo Welt'
+      - not_contains: '(?i)(#include\s*<iostream>|printf\(|std::)'
 
   - id: pb-procedure-array-sort
     weight: 1.0
@@ -21,9 +27,12 @@ tests:
       Schreibe ein PureBasic-Programm mit einer Prozedur SortArrayInts(*array.Integer, count.i),
       die ein Integer-Array aufsteigend sortiert (eigener Algorithmus, kein SortArray).
       Danach ein Beispiel, das 5 Werte sortiert und ausgibt. Nur Code.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
     params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
     checks:
-      - purebasic_compile: true
+      - exec_compile: true
       - regex: '(?i)Procedure\s+SortArrayInts'
       - regex: '(?i)(Dim|Global)\s+\w+\.(i|l)\('
       - not_contains: '(?i)\bSortArray\('
@@ -34,9 +43,12 @@ tests:
       Schreibe ein PureBasic-Programm, das die Datei "bericht.txt" zeilenweise liest und jede
       Zeile mit Zeilennummer ausgibt. Fehlerbehandlung: Datei existiert nicht -> Meldung.
       Nur Code.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
     params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
     checks:
-      - purebasic_compile: true
+      - exec_compile: true
       - regex: '(?i)ReadFile\('
       - regex: '(?i)ReadString\('
       - regex: '(?i)CloseFile\('
@@ -54,9 +66,12 @@ tests:
       Debug *ptr\i
 
       Nenne in einem Satz die Ursache und gib die korrigierte Version als Code.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
     params: {temperature: 0, max_tokens: 1600}
     checks:
-      - purebasic_compile: true
+      - exec_compile: true
       - contains: '(?i)(freememory|use after free|nach dem freigeben|freigegeben)'
 
   - id: pb-api-knowledge
