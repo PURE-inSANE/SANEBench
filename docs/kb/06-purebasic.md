@@ -24,6 +24,40 @@ Schalter). Konsolenausgabe erscheint nur mit \OpenConsole()\ im Programm; ohne d
 Bestanden = Compiler-Exit 0, Ziel-EXE existiert, kein \error\ in der Ausgabe. Timeout 60-120 s.
 Danach startet der Executor das Programm und prueft Exitcode/stdout.
 
+### Drei Testvarianten (umgesetzt)
+
+| Variante | Merkmal | Misst |
+|---|---|---|
+| `pb-*` | nur Prompt | Sprachwissen (Untergrenze) |
+| `pb-*-guided` | fester `brief`-Block mit Umgebungsregeln (`brief_version`) | Regelbefolgung |
+| `pb-*-loop` | `exec.loop.max_rounds`, Compilerausgabe als Runde 2+ | Debug-Fähigkeit |
+
+Der Brief wird im Prompt vorangestellt und ist Teil des `suite_hash`. Er enthält **nur Umgebung**,
+keine Lösung. Jede Aussage im Brief muss gegen den Compiler verifiziert sein – ein falscher Hinweis
+bestraft das Modell für unseren Fehler.
+
+### Verifizierte Syntaxfakten (PB 6.41, mit pbcompiler geprüft)
+
+| Sachverhalt | Ergebnis |
+|---|---|
+| `EndProcedure` | **ein Wort**; `End Procedure` → "A variable can't be named the same as a keyword" |
+| `Global a.i(4)` | **Syntax error** – Arrays brauchen `Global Dim a.i(4)` oder `Dim a.i(4)` |
+| `*array\l[i]` auf `*array.Integer` | "Structure field not found" – `Integer` ist kein Struct |
+| Array-Elemente über Zeiger | `PeekI(*array + i*SizeOf(Integer))` / `PokeI(...)` |
+| Konsolenausgabe | nur mit `OpenConsole()`; `/CONSOLE` allein reicht nicht |
+| Compiler-Aufruf | `/CONSOLE /EXE <ziel> <quelle>` |
+
+### Messergebnis (Qwen4-35B-A3B, 2026-12-05)
+
+| Test | Ergebnis |
+|---|---|
+| `pb-procedure-array-sort` (unguided) | 0,75 – `Structure not found: j.` (Typ `.j` gibt es nicht) |
+| `pb-procedure-array-sort-guided` | **1,0** (mit korrigiertem Brief) |
+| `pb-sort-loop` | 0,33 – 3 Runden, Modell wiederholt `End Procedure` |
+
+Das ist die gewünschte Aussage: Sprachwissen fehlt, mit präzisem Brief gelingt es, im Loop ohne
+Doku scheitert es weiterhin.
+
 ### Was der Check *nicht* prüft
 
 - Laufzeitverhalten (nur Kompilierung).

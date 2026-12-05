@@ -52,7 +52,10 @@ class ExecResult:
 
 
 def strip_code_fences(text: str) -> str:
-    m = re.search(r"```(?:[a-zA-Z0-9_+-]+)?\s*\n(.*?)```", text, re.S)
+    # Bevorzugt den purebasic-Block; sonst den ersten beliebigen Codeblock.
+    m = re.search(r"```(?:purebasic|pb)\s*\n(.*?)```", text, re.S | re.I)
+    if not m:
+        m = re.search(r"```(?:[a-zA-Z0-9_+-]+)?\s*\n(.*?)```", text, re.S)
     return (m.group(1) if m else text).strip()
 
 

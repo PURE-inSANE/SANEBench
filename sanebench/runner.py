@@ -76,7 +76,14 @@ def build_prompt(test: dict) -> str:
     gen = test.get("generate")
     if gen and gen.get("type") == "needle":
         return build_needle(gen)
-    return str(test.get("prompt", ""))
+    prompt = str(test.get("prompt", ""))
+    brief = test.get("brief")
+    if brief:
+        # Fester, versionierter Hinweisblock: gleicher Text für alle Modelle,
+        # Bestandteil des suite_hash (Item-Datei wird gehasht).
+        version = test.get("brief_version", 1)
+        return f"Rahmenbedingungen (Brief v{version}), gelten verbindlich:\n{brief}\n\nAufgabe:\n{prompt}"
+    return prompt
 
 
 def collect_tests(categories: list[str] | None, limit: int | None,
@@ -125,6 +132,64 @@ def ensure_model(studio: Studio, model: str, info: dict) -> None:
     )
 
 
+def run_with_loop(studio: Studio, model: str, messages: list[dict], test: dict,
+                   first: ChatResult, exec_spec: dict) -> tuple[ChatResult, object, int, list]:
+    """Führt Code aus und gibt Compiler-/Laufzeitfehler bis zu N Runden zurück."""
+    runtime = str(exec_spec.get("runtime", "none"))
+    timeout_s = int(exec_spec.get("timeout_s", 60))
+    args = list(exec_spec.get("args") or [])
+    max_rounds = int((exec_spec.get("loop") or {}).get("max_rounds", 1))
+    feed = (exec_spec.get("loop") or {}).get("feed") or ["compile_output", "stderr"]
+
+    def evaluate(result: ChatResult):
+        return execmod.execute(result.text, runtime, timeout_s, args)
+
+    def ok(ex) -> bool:
+        if not ex.available:
+            return True  # Runtime fehlt: nicht endlos schleifen
+        if ex.compiled is False:
+            return False
+        return ex.exit_code in (0, None) and not (ex.error and ex.exit_code is None)
+
+    result = first
+    ex = evaluate(result)
+    rounds = 1
+    log = [{"round": 1, "compiled": ex.compiled, "exit_code": ex.exit_code,
+            "text_len": len(result.text or "")}]
+    history = list(messages)
+    while rounds < max(1, max_rounds) and not ok(ex):
+        parts = []
+        for key in feed:
+            value = getattr(ex, key, None)
+            if value:
+                parts.append(f"{key}:\n{value}")
+        if not parts:
+            break
+        feedback = ("Der Code scheitert. Ausgabe des Compilers/Programms:\n\n"
+                    + "\n\n".join(parts)
+                    + "\n\nKorrigiere den Code. Antworte nur mit dem vollständigen korrigierten Code.")
+        history = history + [
+            {"role": "assistant", "content": result.text},
+            {"role": "user", "content": feedback},
+        ]
+        try:
+            budget = int((test.get("params") or {}).get("max_tokens", 1200))
+            result = studio.chat(history, model=model, stream=True,
+                                 max_tokens=max(1200, budget),
+                                 temperature=0.0, reasoning_effort="none")
+        except StudioError:
+            break
+        if not (result.text or "").strip():
+            log.append({"round": rounds + 1, "compiled": None, "exit_code": None,
+                        "text_len": 0, "stopped": "leere Antwort"})
+            break
+        ex = evaluate(result)
+        rounds += 1
+        log.append({"round": rounds, "compiled": ex.compiled, "exit_code": ex.exit_code,
+                    "text_len": len(result.text or "")})
+    return result, ex, rounds, log
+
+
 def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: int) -> dict:
     messages = []
     if test.get("system"):
@@ -157,15 +222,13 @@ def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: 
 
     exec_result = None
     ctx = None
+    rounds = 0
     exec_spec = test.get("exec")
     if exec_spec and not error and (result.text or "").strip():
-        ex = execmod.execute(
-            result.text,
-            str(exec_spec.get("runtime", "none")),
-            int(exec_spec.get("timeout_s", 60)),
-            list(exec_spec.get("args") or []),
-        )
+        result, ex, rounds, round_log = run_with_loop(studio, model, messages, test, result, exec_spec)
         exec_result = ex.to_dict()
+        exec_result["rounds"] = rounds
+        exec_result["round_log"] = round_log
         ctx = {"exec": ex}
 
     checks = run_checks(test.get("checks"), result, test, ctx) if not error else []
@@ -178,6 +241,7 @@ def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: 
         "response": result.to_dict(),
         "checks": checks,
         "exec": exec_result,
+        "rounds": rounds,
         "score": score,
         "error": error,
         "duration_s": round(time.time() - started, 2),

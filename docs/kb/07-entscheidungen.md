@@ -102,3 +102,11 @@ damit das Bild nicht „abgemalt" wird. Zwei Varianten (`guided` mit API-Liste, 
 Bildverständnis von API-Raten zu trennen. Verworfen: nur Freitext-Beschreibung als Aufgabe
 (verschenkt die Vision-Fähigkeit) und reine SSIM-Notengebung ohne Kalibrierung
 (leere Canvas = 0, Referenzlösung = 1 als Anker).
+
+## ADR-018: Hinweisblock (Brief) nur mit verifizierten Fakten
+**2026-12-05** · Guided-Tests enthalten einen festen, versionierten `brief` (Umgebung, keine Lösung).
+Jede Aussage darin wird gegen `pbcompiler` geprüft, bevor sie in die Suite geht – ein falscher Hinweis
+(`Global a.i(4)`, `*array\l[i]`) hat Modelle für unseren Fehler bestraft. Briefs sind Teil des
+`suite_hash`, damit Läufe vergleichbar bleiben.
+Verworfen: Hinweise frei formulieren (nicht reproduzierbar) und Hinweise weglassen (dann misst man
+nur noch Sprachwissen, nicht Umsetzung).

@@ -30,7 +30,7 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 | PureBasic-Compile-Checks | **inaktiv** (kein `pbcompiler` installiert) |
 | PB-MCP-A/B-Vergleich | konzipiert, nicht implementiert |
 | Store/SQLite, `pass^k`, Wilson-CI, Manifest, `replay` | **fertig** (Paket 1) |
-| Executor (compile/run/assert, 2D/3D) | geplant (Paket 2, siehe `docs/kb/11-visuelle-tests.md`) |
+| Executor (compile/run/assert, Loop, guided/unguided) | **fertig** (Paket 2, visuelle Tests offen) |
 | Autotune + Dauerprognose | geplant (Paket 3) |
 | GUI Stufe 1 (Run + Ergebnisse) | geplant (Paket 5) |
 | Agenten-Modus (`AGENTS.md`, Skill, `agent`) | geplant (Paket 9, siehe `docs/kb/12-agenten-modus.md`) |

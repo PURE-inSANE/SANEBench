@@ -3,6 +3,8 @@ description: >
   Code-Qualität mit Schwerpunkt PureBasic 6.41: kompilierbare Programme, korrekte
   API-Namen, Idiome. Checks mit `exec_*` laufen, wenn `pbcompiler` gefunden wird
   (ENV PBCOMPILER oder Standardpfade); sonst `skipped`.
+  Varianten: unguided (Sprachwissen), guided (fester Brief mit Umgebungsregeln),
+  loop (Compilerfeedback bis zu 3 Runden).
 tests:
   - id: pb-console-hello
     weight: 1.0
@@ -94,3 +96,72 @@ tests:
     checks:
       - max_sentences: 3
       - contains: '(?i)(mutex|sperre|Thread)'
+
+  # --- Guided: fester, versionierter Rahmen (Umgebung, nicht Lösung) ---------
+  - id: pb-console-hello-guided
+    weight: 1.0
+    brief_version: 1
+    brief: |
+      - Ziel: reines PureBasic 6.41, Windows-Konsolenprogramm.
+      - Vor der ersten Ausgabe OpenConsole() aufrufen.
+      - Kein Input(), kein Delay(), kein WaitWindowEvent(): das Programm muss selbst enden.
+      - Ausgabe mit PrintN() oder Print().
+      - Integer-Typen: .i (Integer), .l (Long), .q (Quad), .b (Byte), .w (Word).
+    prompt: |
+      Schreibe ein vollständiges Programm, das "Hallo Welt" ausgibt.
+      Nur Code in einem ```purebasic-Block, keine Erklärung.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
+    params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - exec_run: {exit_code: 0}
+      - exec_stdout:
+          regex: 'Hallo Welt'
+
+  - id: pb-procedure-array-sort-guided
+    weight: 1.0
+    brief_version: 1
+    brief: |
+      - Ziel: reines PureBasic 6.41, Konsolenprogramm mit OpenConsole().
+      - Integer-Typen: .i (Integer), .l (Long), .q (Quad); ein Typ .j existiert nicht.
+      - Integer-Arrays: Dim name.i(groesse) oder Global Dim name.i(groesse).
+      - Zeiger auf Integer-Arrays: Elemente mit PeekI(*array + index*SizeOf(Integer)) lesen.
+      - Schlüsselwörter ohne Leerzeichen: EndProcedure, EndIf, Next, For.
+      - Kein Input(): das Programm muss selbst enden.
+    prompt: |
+      Schreibe ein Programm mit einer Prozedur SortArrayInts(*array.Integer, count.i),
+      die ein Integer-Array aufsteigend sortiert (eigener Algorithmus, kein SortArray).
+      Danach ein Beispiel, das 5 Werte sortiert und ausgibt. Nur Code.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
+    params: {temperature: 0, max_tokens: 1400, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - regex: '(?i)Procedure\s+SortArrayInts'
+      - regex: '(?i)(Dim|Global)\s+\w+\.(i|l)\('
+      - not_contains: '(?i)\bSortArray\('
+
+  # --- Loop: Compilerfeedback als Runde 2/3 ---------------------------------
+  - id: pb-sort-loop
+    weight: 1.0
+    brief_version: 1
+    brief: |
+      - Ziel: reines PureBasic 6.41, Konsolenprogramm mit OpenConsole().
+      - Kein Input(): das Programm muss selbst enden.
+    prompt: |
+      Schreibe eine Prozedur SortArrayInts(*array.Integer, count.i), die ein Integer-Array
+      aufsteigend sortiert, und ein Beispiel mit 5 Werten. Nur Code.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
+      loop:
+        max_rounds: 3
+        feed: [compile_output, stderr]
+    params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - exec_run: {exit_code: 0}
+      - regex: '(?i)Procedure\s+SortArrayInts'
