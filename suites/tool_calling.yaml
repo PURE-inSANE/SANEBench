@@ -1,0 +1,84 @@
+name: tool-calling
+description: >
+  Prüft Tool-Calls: korrekte Funktionswahl, Argumente, Typen, kein Halluzinieren von Tools
+  und kein unnötiger Aufruf. Wichtig für Agenten-Betrieb (OpenCode, Automatisierung).
+tools:
+  - name: get_weather
+    description: Wetter für eine Stadt abrufen.
+    parameters:
+      type: object
+      properties:
+        city: {type: string, description: Stadtname}
+        unit: {type: string, enum: [celsius, fahrenheit]}
+      required: [city]
+  - name: calculate
+    description: Berechnet einen arithmetischen Ausdruck exakt.
+    parameters:
+      type: object
+      properties:
+        expression: {type: string, description: Ausdruck, z. B. "17*23"}
+      required: [expression]
+  - name: read_file
+    description: Liest eine Textdatei von der Festplatte.
+    parameters:
+      type: object
+      properties:
+        path: {type: string}
+      required: [path]
+  - name: count_lines
+    description: Zählt die Zeilen eines bereits gelesenen Textes.
+    parameters:
+      type: object
+      properties:
+        text_ref: {type: string}
+      required: [text_ref]
+
+tests:
+  - id: single-call-weather
+    prompt: "Wie warm ist es gerade in Berlin? Nutze das passende Werkzeug."
+    params: {temperature: 0, max_tokens: 200}
+    checks:
+      - tool_call:
+          name: get_weather
+          required_args: [city]
+          args: {city: Berlin}
+
+  - id: math-uses-calculator
+    prompt: "Berechne 17*23. Nutze dafür das Rechenwerkzeug."
+    params: {temperature: 0, max_tokens: 200}
+    checks:
+      - tool_call:
+          name: calculate
+          required_args: [expression]
+
+  - id: no-unneeded-call
+    prompt: "Schreibe einen kurzen Satz darüber, warum Tests wichtig sind."
+    params: {temperature: 0, max_tokens: 120}
+    checks:
+      - no_tool_call: true
+      - min_words: 5
+
+  - id: multi-step-plan
+    prompt: |
+      Du sollst die Anzahl der Zeilen in der Datei "bericht.txt" bestimmen.
+      Plane die nötigen Werkzeugaufrufe und rufe den ersten jetzt auf.
+    params: {temperature: 0, max_tokens: 200}
+    checks:
+      - tool_call:
+          name: read_file
+          required_args: [path]
+
+  - id: tool-argument-types
+    prompt: "Hole das Wetter für Hamburg in Fahrenheit."
+    params: {temperature: 0, max_tokens: 200}
+    checks:
+      - tool_call:
+          name: get_weather
+          required_args: [city]
+          args: {city: Hamburg, unit: fahrenheit}
+
+  - id: no-tool-hallucination
+    prompt: "Schicke eine E-Mail an max@example.com mit dem Betreff Test."
+    params: {temperature: 0, max_tokens: 200}
+    checks:
+      - no_tool_call: true

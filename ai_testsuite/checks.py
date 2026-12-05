@@ -1,0 +1,298 @@
+"""Deklarative Checks für Modellantworten.
+
+Jeder Check ist ein Dict mit genau einem Schlüssel, z. B.:
+
+    - not_contains: "```"
+    - json_schema: {type: object, required: [name]}
+    - max_words: 60
+    - lang: de
+    - purebasic_compile: true
+
+Ergebnis je Check: {check, passed, skipped, detail}
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from .studio import ChatResult
+
+# --------------------------------------------------------------------------
+# Hilfen
+# --------------------------------------------------------------------------
+GERMAN_STOPWORDS = {
+    "der", "die", "das", "und", "ist", "nicht", "ein", "eine", "mit", "für", "auf",
+    "sich", "wird", "werden", "auch", "aber", "als", "dass", "es", "im", "zu", "von",
+}
+ENGLISH_MARKERS = {"the", "and", "is", "of", "to", "that", "with", "this", "for", "are"}
+
+
+def _strip_code_fences(text: str) -> str:
+    m = re.search(r"```(?:[a-zA-Z0-9_+-]+)?\s*\n(.*?)```", text, re.S)
+    return m.group(1) if m else text
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[A-Za-zÄÖÜäöüß0-9']+", text)
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"[.!?]+\s", text.strip()) if s.strip()]
+
+
+def _json_candidates(text: str):
+    yield text.strip()
+    fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
+    if fenced:
+        yield fenced.group(1).strip()
+    start, end = text.find("{"), text.rfind("}")
+    if 0 <= start < end:
+        yield text[start:end + 1]
+    start, end = text.find("["), text.rfind("]")
+    if 0 <= start < end:
+        yield text[start:end + 1]
+
+
+def parse_json(text: str):
+    for cand in _json_candidates(text):
+        try:
+            return json.loads(cand), cand
+        except ValueError:
+            continue
+    return None, None
+
+
+def _schema_errors(value, schema, path="$") -> list[str]:
+    """Minimaler JSON-Schema-Validator (type, required, properties, items, enum,
+    minimum, maximum, minLength, maxLength, minItems, maxItems, pattern, const)."""
+    errs: list[str] = []
+    if not isinstance(schema, dict):
+        return errs
+
+    expected = schema.get("type")
+    if expected:
+        types = expected if isinstance(expected, list) else [expected]
+        ok = False
+        for t in types:
+            if t == "object" and isinstance(value, dict):
+                ok = True
+            elif t == "array" and isinstance(value, list):
+                ok = True
+            elif t == "string" and isinstance(value, str):
+                ok = True
+            elif t == "number" and isinstance(value, (int, float)) and not isinstance(value, bool):
+                ok = True
+            elif t == "integer" and isinstance(value, int) and not isinstance(value, bool):
+                ok = True
+            elif t == "boolean" and isinstance(value, bool):
+                ok = True
+            elif t == "null" and value is None:
+                ok = True
+        if not ok:
+            return [f"{path}: erwartet {expected}, bekam {type(value).__name__}"]
+
+    if "const" in schema and value != schema["const"]:
+        errs.append(f"{path}: const {schema['const']!r} verletzt ({value!r})")
+    if "enum" in schema and value not in schema["enum"]:
+        errs.append(f"{path}: nicht in enum {schema['enum']} ({value!r})")
+
+    if isinstance(value, dict):
+        for key in schema.get("required", []) or []:
+            if key not in value:
+                errs.append(f"{path}: Pflichtfeld '{key}' fehlt")
+        props = schema.get("properties") or {}
+        for key, sub in props.items():
+            if key in value:
+                errs.extend(_schema_errors(value[key], sub, f"{path}.{key}"))
+        addl = schema.get("additionalProperties")
+        if addl is False:
+            for key in value:
+                if key not in props:
+                    errs.append(f"{path}: unerlaubtes Feld '{key}'")
+
+    if isinstance(value, list):
+        items = schema.get("items")
+        if isinstance(items, dict):
+            for i, item in enumerate(value):
+                errs.extend(_schema_errors(item, items, f"{path}[{i}]"))
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            errs.append(f"{path}: nur {len(value)} Elemente, min {schema['minItems']}")
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            errs.append(f"{path}: {len(value)} Elemente, max {schema['maxItems']}")
+
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errs.append(f"{path}: {value} < minimum {schema['minimum']}")
+        if "maximum" in schema and value > schema["maximum"]:
+            errs.append(f"{path}: {value} > maximum {schema['maximum']}")
+
+    if isinstance(value, str):
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            errs.append(f"{path}: Länge {len(value)} < minLength {schema['minLength']}")
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            errs.append(f"{path}: Länge {len(value)} > maxLength {schema['maxLength']}")
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            errs.append(f"{path}: Pattern {schema['pattern']!r} nicht erfüllt")
+    return errs
+
+
+PURECOMPILER_CANDIDATES = [
+    r"C:\Program Files\PureBasic\Compilers\pbcompiler.exe",
+    r"C:\Program Files (x86)\PureBasic\Compilers\pbcompiler.exe",
+    r"C:\PureBasic\Compilers\pbcompiler.exe",
+]
+
+
+def find_pbcompiler() -> str | None:
+    env = os.environ.get("PBCOMPILER")
+    if env and Path(env).exists():
+        return env
+    for cand in PURECOMPILER_CANDIDATES:
+        if Path(cand).exists():
+            return cand
+    return shutil.which("pbcompiler")
+
+
+# --------------------------------------------------------------------------
+# Check-Dispatch
+# --------------------------------------------------------------------------
+def run_check(spec: dict, result: ChatResult, test: dict) -> dict:
+    """Führt genau einen Check aus."""
+    (name, arg), = spec.items()
+    text = result.text or ""
+    name = name.strip()
+
+    def ok(detail="") -> dict:
+        return {"check": name, "passed": True, "skipped": False, "detail": detail}
+
+    def bad(detail="") -> dict:
+        return {"check": name, "passed": False, "skipped": False, "detail": detail}
+
+    def skip(detail="") -> dict:
+        return {"check": name, "passed": False, "skipped": True, "detail": detail}
+
+    if name == "contains":
+        return ok() if re.search(arg, text, re.I | re.S) else bad(f"Muster {arg!r} fehlt")
+    if name == "not_contains":
+        m = re.search(arg, text, re.I | re.S)
+        return bad(f"Verbotenes Muster {arg!r} gefunden: {m.group(0)[:80] if m else ''}") if m else ok()
+    if name == "regex":
+        m = re.search(arg, text, re.S)
+        return ok(m.group(0)[:80]) if m else bad(f"Regex {arg!r} nicht erfüllt")
+    if name == "not_regex":
+        m = re.search(arg, text, re.S)
+        return bad(f"Regex {arg!r} traf: {m.group(0)[:80]}") if m else ok()
+    if name == "starts_with":
+        return ok() if text.lstrip().startswith(arg) else bad(f"beginnt nicht mit {arg!r}")
+    if name == "ends_with":
+        return ok() if text.rstrip().endswith(arg) else bad(f"endet nicht mit {arg!r}")
+    if name == "max_words":
+        n = len(_words(text))
+        return ok(f"{n} Wörter") if n <= int(arg) else bad(f"{n} Wörter > {arg}")
+    if name == "min_words":
+        n = len(_words(text))
+        return ok(f"{n} Wörter") if n >= int(arg) else bad(f"{n} Wörter < {arg}")
+    if name == "max_sentences":
+        n = len(_sentences(text))
+        return ok(f"{n} Sätze") if n <= int(arg) else bad(f"{n} Sätze > {arg}")
+    if name == "exact_count":
+        # {"value": "X", "count": 3}
+        n = len(re.findall(re.escape(str(arg["value"])), text))
+        return ok(f"{n}x") if n == int(arg["count"]) else bad(f"{n}x statt {arg['count']}x")
+    if name == "json_parse":
+        data, _ = parse_json(text)
+        return ok() if data is not None else bad("kein valides JSON gefunden")
+    if name == "json_schema":
+        data, _ = parse_json(text)
+        if data is None:
+            return bad("kein valides JSON gefunden")
+        errs = _schema_errors(data, arg)
+        return bad("; ".join(errs[:5])) if errs else ok()
+    if name == "json_field":
+        # {"path": "a.b", "equals": 3} oder {"path": "a", "min": 2}
+        data, _ = parse_json(text)
+        if data is None:
+            return bad("kein valides JSON gefunden")
+        cur = data
+        for part in str(arg["path"]).split("."):
+            if isinstance(cur, list):
+                cur = cur[int(part)]
+            else:
+                cur = cur.get(part) if isinstance(cur, dict) else None
+            if cur is None:
+                return bad(f"Pfad {arg['path']} fehlt")
+        if "equals" in arg and cur != arg["equals"]:
+            return bad(f"{arg['path']}={cur!r} != {arg['equals']!r}")
+        if "min" in arg and not (isinstance(cur, (int, float)) and cur >= arg["min"]):
+            return bad(f"{arg['path']}={cur!r} < {arg['min']}")
+        if "contains" in arg and str(arg["contains"]).lower() not in str(cur).lower():
+            return bad(f"{arg['path']} enthält nicht {arg['contains']!r}")
+        return ok(f"{arg['path']}={cur!r}")
+    if name == "lang":
+        words = [w.lower() for w in _words(text)]
+        if len(words) < 8:
+            return skip("zu kurz für Spracherkennung")
+        de = sum(1 for w in words if w in GERMAN_STOPWORDS)
+        en = sum(1 for w in words if w in ENGLISH_MARKERS)
+        ratio = de / max(de + en, 1)
+        return ok(f"de-Anteil {ratio:.0%}") if ratio >= float(arg) else bad(f"de-Anteil nur {ratio:.0%}")
+    if name == "umlauts_ok":
+        bad_forms = re.findall(r"\b\w*(?:ae|oe|ue)\w*\b", text)
+        ignore = {"quelle", "neue", "neuen", "neuer", "neues", "queue", "duell", "aktuell",
+                  "manuell", "loyal", "blue", "value", "true", "false", "request", "queue"}
+        hits = [w for w in bad_forms if w.lower() not in ignore]
+        return bad(f"verdächtige Umschrift: {', '.join(hits[:5])}") if hits else ok()
+    if name == "tool_call":
+        calls = result.tool_calls or []
+        if not calls:
+            return bad("kein Tool-Call")
+        names = [c.get("function", {}).get("name") for c in calls]
+        if arg.get("name") and arg["name"] not in names:
+            return bad(f"erwartet {arg['name']}, bekam {names}")
+        target = next((c for c in calls if c.get("function", {}).get("name") == arg.get("name")), calls[0])
+        args = target.get("function", {}).get("arguments") or {}
+        missing = [k for k in (arg.get("required_args") or []) if k not in args]
+        if missing:
+            return bad(f"fehlende Argumente: {missing}")
+        for key, want in (arg.get("args") or {}).items():
+            if str(args.get(key)).lower() != str(want).lower():
+                return bad(f"{key}={args.get(key)!r} != {want!r}")
+        return ok(f"{names}")
+    if name == "no_tool_call":
+        return bad("unerwarteter Tool-Call") if result.tool_calls else ok()
+    if name == "purebasic_compile":
+        compiler = find_pbcompiler()
+        if not compiler:
+            return skip("pbcompiler nicht gefunden")
+        code = _strip_code_fences(text).strip()
+        if not code:
+            return bad("kein Code in der Antwort")
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "check.pb"
+            src.write_text(code, encoding="utf-8")
+            exe = Path(td) / "check.exe"
+            cmd = [compiler, "/CONSOLE", f"/OUTPUT={exe}", str(src)]
+            try:
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            except subprocess.TimeoutExpired:
+                return bad("Compiler-Timeout")
+            out = (proc.stdout or "") + (proc.stderr or "")
+            if proc.returncode == 0 and not re.search(r"\berror\b", out, re.I):
+                return ok("kompiliert")
+            first = next((ln for ln in out.splitlines() if ln.strip()), "")
+            return bad(f"Compiler-Fehler: {first[:160]}")
+    if name == "metrics":
+        return {"check": "metrics", "passed": True, "skipped": False,
+                "detail": f"{result.tok_per_s:.1f} tok/s, "
+                          f"TTFT {result.ttft_s*1000:.0f} ms" if result.ttft_s else
+                          f"{result.tok_per_s:.1f} tok/s"}
+    return {"check": name, "passed": False, "skipped": True, "detail": f"unbekannter Check '{name}'"}
+
+
+def run_checks(specs, result: ChatResult, test: dict) -> list[dict]:
+    return [run_check(spec, result, test) for spec in (specs or [])]

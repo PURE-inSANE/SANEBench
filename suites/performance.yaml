@@ -1,0 +1,52 @@
+name: performance
+description: >
+  Durchsatz und Latenz mit definierten Promptgrößen: kurze Antwort (TTFT + tok/s),
+  mittlerer Prefill (~2k Tokens), großer Prefill (~8k Tokens). Die Werte landen im
+  Summary und im Dashboard; ein harter Schwellwert ist optional (min_tok_s).
+tests:
+  - id: perf-short
+    prompt: "Nenne in einem Satz, wofür ein Compiler gebraucht wird."
+    params:
+      temperature: 0
+      max_tokens: 64
+    checks:
+      - metrics: true
+
+  - id: perf-medium-prefill
+    generate:
+      type: needle
+      tokens: 2000
+      position: 0.5
+      needle: KONTAKT-2211
+      question: "Welcher Code steht im Text? Antworte nur mit dem Code."
+    params:
+      temperature: 0
+      max_tokens: 32
+    checks:
+      - metrics: true
+      - contains: 'KONTAKT-2211'
+
+  - id: perf-long-prefill
+    generate:
+      type: needle
+      tokens: 8000
+      position: 0.5
+      needle: KONTAKT-2211
+      question: "Welcher Code steht im Text? Antworte nur mit dem Code."
+    params:
+      temperature: 0
+      max_tokens: 32
+    checks:
+      - metrics: true
+      - contains: 'KONTAKT-2211'
+
+  - id: perf-generation-200
+    prompt: |
+      Schreibe einen zusammenhängenden deutschen Text über die Wartung alter Maschinen.
+      Etwa 200 Wörter, keine Überschriften, keine Aufzählung.
+    params:
+      temperature: 0
+      max_tokens: 320
+    checks:
+      - metrics: true
+      - min_words: 120

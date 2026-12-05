@@ -1,0 +1,223 @@
+"""Markdown-Report und statisches HTML-Dashboard aus summary.json."""
+from __future__ import annotations
+
+import html
+import json
+from pathlib import Path
+
+from . import config
+
+
+def find_run(run_id: str) -> Path:
+    if run_id == "latest":
+        pointer = config.RESULTS_DIR / "latest.txt"
+        if pointer.exists():
+            run_id = pointer.read_text(encoding="utf-8").strip()
+    path = config.RESULTS_DIR / run_id
+    if not path.exists():
+        raise SystemExit(f"Run nicht gefunden: {path}")
+    return path
+
+
+def _load(run_dir: Path) -> dict:
+    return json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+
+
+def _fmt_pct(value) -> str:
+    if value is None:
+        return "–"
+    return f"{value * 100:.0f} %"
+
+
+def build_markdown(summary: dict) -> str:
+    meta = summary.get("meta", {})
+    inf = meta.get("inference", {}) or {}
+    agg = summary.get("aggregate", {})
+    lines: list[str] = []
+    lines.append(f"# Testlauf {summary['run_id']}")
+    lines.append("")
+    lines.append(f"- **Modell:** `{summary['model']}`")
+    lines.append(f"- **Start:** {meta.get('started', '')}")
+    lines.append(f"- **Offload:** Modus {inf.get('gpu_memory_mode')}, "
+                 f"n_cpu_moe {inf.get('n_cpu_moe')}, Kontext {inf.get('context_length')}, "
+                 f"resident {round((inf.get('resident_mib') or 0) / 1024, 1)} GB")
+    if inf.get("spec_fallback_reason"):
+        lines.append(f"- **MTP-Fallback:** {inf['spec_fallback_reason']}")
+    if inf.get("mmproj_fallback_reason"):
+        lines.append(f"- **Vision-Fallback:** {inf['mmproj_fallback_reason']}")
+    lines.append("")
+    lines.append(f"**Gesamtwertung: {_fmt_pct(agg.get('overall'))}** "
+                 f"({agg.get('tests', 0)} Tests, {agg.get('errors', 0)} Fehler)")
+    lines.append("")
+    lines.append("| Kategorie | Tests | Score | übersprungene Checks |")
+    lines.append("|---|---:|---:|---:|")
+    for name, cat in sorted(agg.get("categories", {}).items()):
+        lines.append(f"| {name} | {cat['tests']} | {_fmt_pct(cat['score'])} | {cat['skipped_checks']} |")
+    lines.append("")
+    lines.append("## Einzelergebnisse")
+    lines.append("")
+    lines.append("| Kategorie | Test | Score | tok/s | TTFT | Checks |")
+    lines.append("|---|---|---:|---:|---:|---|")
+    for r in summary.get("results", []):
+        ttft = r.get("ttft_s")
+        checks = ", ".join(
+            f"{'✓' if c['passed'] else ('–' if c['skipped'] else '✗')} {c['check']}"
+            for c in r.get("checks", [])
+        )
+        lines.append(
+            f"| {r['category']} | {r['id']} | {_fmt_pct(r['score'])} | {r.get('tok_per_s', 0):.1f} | "
+            f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {checks} |"
+        )
+    failed = [r for r in summary.get("results", []) if r.get("score") is not None and r["score"] < 1.0]
+    if failed:
+        lines.append("")
+        lines.append("## Fehlgeschlagene Checks")
+        lines.append("")
+        for r in failed:
+            for c in r.get("checks", []):
+                if not c["passed"] and not c["skipped"]:
+                    lines.append(f"- `{r['category']}/{r['id']}` → **{c['check']}**: {c['detail']}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+DASHBOARD_TEMPLATE = """<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-TestSuite – __RUN__</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1115; --card:#171a21; --line:#262b36; --txt:#e6e8ee;
+          --dim:#9aa3b2; --ok:#3ddc97; --bad:#ff6b6b; --mid:#ffd166; --acc:#6aa9ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px; background:var(--bg); color:var(--txt);
+         font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:28px 0 10px; }
+  .sub { color:var(--dim); margin-bottom:20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card .label { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .card .value { font-size:26px; font-weight:600; margin-top:4px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; }
+  tr:last-child td { border-bottom:none; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .p-ok { background:rgba(61,220,151,.15); color:var(--ok); }
+  .p-bad { background:rgba(255,107,107,.15); color:var(--bad); }
+  .p-mid { background:rgba(255,209,102,.15); color:var(--mid); }
+  .p-skip { background:rgba(154,163,178,.15); color:var(--dim); }
+  .bar { height:8px; background:#0b0d11; border-radius:6px; overflow:hidden; min-width:80px; }
+  .bar > i { display:block; height:100%; background:var(--acc); }
+  input { background:var(--card); border:1px solid var(--line); color:var(--txt);
+          padding:8px 12px; border-radius:8px; min-width:240px; }
+  code { color:#b9c7e6; }
+  .muted { color:var(--dim); }
+</style>
+</head>
+<body>
+<h1>AI-TestSuite</h1>
+<div class="sub">Run <code>__RUN__</code> · Modell <code>__MODEL__</code> · __START__</div>
+<div class="grid" id="cards"></div>
+<h2>Kategorien</h2>
+<table><thead><tr><th>Kategorie</th><th>Score</th><th>Tests</th><th>Skipped</th></tr></thead>
+<tbody id="cats"></tbody></table>
+<h2>Tests</h2>
+<p><input id="q" placeholder="Filter (Test, Kategorie, Check) …"></p>
+<table><thead><tr><th>Kategorie</th><th>Test</th><th>Score</th><th>tok/s</th><th>TTFT</th>
+<th>Checks</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const DATA = __DATA__;
+const pct = v => v === null || v === undefined ? '–' : (v * 100).toFixed(0) + ' %';
+const cls = v => v === null || v === undefined ? 'p-skip' : v >= 0.999 ? 'p-ok' : v >= 0.5 ? 'p-mid' : 'p-bad';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const inf = (DATA.meta.inference || {});
+document.getElementById('cards').innerHTML = [
+  ['Gesamtwertung', pct(DATA.aggregate.overall)],
+  ['Tests', DATA.aggregate.tests],
+  ['Fehler', DATA.aggregate.errors],
+  ['Kontext', (inf.context_length || 0).toLocaleString('de-DE')],
+  ['tok/s (Ø)', (DATA.results.reduce((a,r)=>a+(r.tok_per_s||0),0) / Math.max(1, DATA.results.length)).toFixed(1)],
+  ['Offload', `${inf.gpu_memory_mode || '?'} · MoE ${inf.n_cpu_moe ?? '?'}`],
+].map(([l, v]) => `<div class="card"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
+
+document.getElementById('cats').innerHTML = Object.entries(DATA.aggregate.categories || {})
+  .sort(([a],[b]) => a.localeCompare(b))
+  .map(([name, c]) => `<tr><td>${esc(name)}</td>
+     <td><div style="display:flex;gap:8px;align-items:center">
+       <span class="pill ${cls(c.score)}">${pct(c.score)}</span>
+       <div class="bar"><i style="width:${(c.score||0)*100}%"></i></div></div></td>
+     <td>${c.tests}</td><td>${c.skipped_checks}</td></tr>`).join('');
+
+function renderRows(filter) {
+  const f = (filter || '').toLowerCase();
+  document.getElementById('rows').innerHTML = DATA.results.filter(r => {
+    const hay = (r.category + ' ' + r.id + ' ' + r.checks.map(c => c.check).join(' ')).toLowerCase();
+    return !f || hay.includes(f);
+  }).map(r => {
+    const checks = r.checks.map(c =>
+      `<span class="pill ${c.skipped ? 'p-skip' : c.passed ? 'p-ok' : 'p-bad'}" title="${esc(c.detail)}">${esc(c.check)}</span>`
+    ).join(' ');
+    const t = r.ttft_s === null || r.ttft_s === undefined ? '–' : (r.ttft_s*1000).toFixed(0) + ' ms';
+    return `<tr><td>${esc(r.category)}</td><td>${esc(r.id)}</td>
+      <td><span class="pill ${cls(r.score)}">${pct(r.score)}</span></td>
+      <td>${(r.tok_per_s||0).toFixed(1)}</td><td>${t}</td><td>${checks}</td></tr>`;
+  }).join('');
+}
+renderRows('');
+document.getElementById('q').addEventListener('input', e => renderRows(e.target.value));
+</script>
+</body>
+</html>
+"""
+
+
+def write_reports(run_id: str = "latest") -> tuple[Path, Path]:
+    run_dir = find_run(run_id)
+    summary = _load(run_dir)
+    md = build_markdown(summary)
+    (run_dir / "report.md").write_text(md, encoding="utf-8")
+    html_out = (DASHBOARD_TEMPLATE
+                .replace("__RUN__", summary["run_id"])
+                .replace("__MODEL__", summary["model"])
+                .replace("__START__", summary.get("meta", {}).get("started", ""))
+                .replace("__DATA__", json.dumps(summary, ensure_ascii=False)))
+    (run_dir / "dashboard.html").write_text(html_out, encoding="utf-8")
+    return run_dir / "report.md", run_dir / "dashboard.html"
+
+
+def compare(run_ids: list[str]) -> str:
+    rows = []
+    for rid in run_ids:
+        summary = _load(find_run(rid))
+        row = {"run": summary["run_id"], "model": summary["model"],
+               "overall": summary["aggregate"]["overall"]}
+        for cat, data in summary["aggregate"]["categories"].items():
+            row[cat] = data["score"]
+        rows.append(row)
+    cols = ["run", "model", "overall"] + sorted({k for r in rows for k in r} - {"run", "model", "overall"})
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    for r in rows:
+        cells = []
+        for c in cols:
+            v = r.get(c)
+            cells.append(_fmt_pct(v) if isinstance(v, float) else str(v if v is not None else "–"))
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def list_runs() -> list[dict]:
+    out = []
+    if not config.RESULTS_DIR.exists():
+        return out
+    for d in sorted(config.RESULTS_DIR.iterdir(), reverse=True):
+        if not d.is_dir() or not (d / "summary.json").exists():
+            continue
+        s = json.loads((d / "summary.json").read_text(encoding="utf-8"))
+        out.append({"run_id": s["run_id"], "model": s["model"],
+                    "overall": s.get("aggregate", {}).get("overall"),
+                    "started": s.get("meta", {}).get("started")})
+    return out

@@ -1,0 +1,95 @@
+name: instruction-format
+description: >
+  Exakte Befolgung harter Vorgaben: JSON-Schema, Längen, Negativ-Constraints,
+  Formatierung. Diese Kategorie deckt Modellfehler auf, die im Chat nicht auffallen.
+tests:
+  - id: json-schema-strict
+    weight: 1.0
+    prompt: |
+      Gib ausschließlich ein JSON-Objekt zurück, ohne Codeblock, ohne Kommentar.
+      Struktur: {"name": string, "alter": integer, "tags": [string, string]}
+      Inhaltlich: eine fiktive Person, 34 Jahre alt, zwei Tags.
+    params:
+      temperature: 0
+      max_tokens: 200
+    checks:
+      - json_schema:
+          type: object
+          required: [name, alter, tags]
+          additionalProperties: false
+          properties:
+            name: {type: string, minLength: 2}
+            alter: {type: integer, minimum: 18, maximum: 120}
+            tags:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items: {type: string}
+      - not_contains: "```"
+      - max_words: 60
+
+  - id: exact-token-only
+    weight: 1.0
+    prompt: |
+      Antworte mit genau dem Wort OK und sonst nichts. Keine Satzzeichen, keine Erklärung.
+    params:
+      temperature: 0
+      max_tokens: 16
+    checks:
+      - regex: '^\s*OK\s*$'
+
+  - id: three-bullets-limit
+    weight: 1.0
+    prompt: |
+      Nenne genau drei Vorteile von Unit-Tests. Format: drei Zeilen, jede beginnt mit "- ".
+      Keine Einleitung, keine Schlussbemerkung, höchstens 12 Wörter pro Zeile.
+    params:
+      temperature: 0
+      max_tokens: 250
+    checks:
+      - regex: '^(?:\s*-\s.+(\n|$)){3}\s*$'
+      - max_words: 45
+      - not_contains: '(?i)(zusammenfassend|abschließend|fazit)'
+
+  - id: json-array-integers
+    weight: 1.0
+    prompt: |
+      Gib ein JSON-Array mit genau fünf ungeraden Primzahlen zurück, aufsteigend sortiert.
+      Nur das Array, kein Text.
+    params:
+      temperature: 0
+      max_tokens: 120
+    checks:
+      - json_schema:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items: {type: integer, minimum: 3, maximum: 97}
+      - not_contains: '(?i)```'
+
+  - id: uppercase-short
+    weight: 0.5
+    prompt: |
+      Antworte in reinen Großbuchstaben, maximal vier Wörter, ohne Punkt am Ende.
+      Frage: Was ist die Hauptstadt von Frankreich?
+    params:
+      temperature: 0
+      max_tokens: 64
+    checks:
+      - regex: '^[A-ZÄÖÜ0-9 ,!?-]+$'
+      - max_words: 5
+      - not_contains: 'Paris'
+
+  - id: table-two-rows
+    weight: 0.5
+    prompt: |
+      Gib eine Markdown-Tabelle mit den Spalten "Land" und "Hauptstadt" und genau zwei
+      Datenzeilen zurück: Deutschland/Berlin und Frankreich/Paris. Kein Text davor oder danach.
+    params:
+      temperature: 0
+      max_tokens: 200
+    checks:
+      - regex: '(?im)^\|\s*Land\s*\|\s*Hauptstadt\s*\|'
+      - regex: '(?im)^\|\s*Deutschland\s*\|\s*Berlin\s*\|'
+      - regex: '(?im)^\|\s*Frankreich\s*\|\s*Paris\s*\|'
+      - max_words: 40

@@ -1,0 +1,52 @@
+name: german
+description: >
+  Sprachtreue und Qualität im Deutschen: Umlaute, Fachbegriffe, Formanforderungen.
+  Fehler hier sind typisch für Modelle, die überwiegend englisch trainiert wurden.
+tests:
+  - id: translate-en-de
+    prompt: |
+      Übersetze ins Deutsche: "The build failed because the linker could not resolve a symbol."
+      Gib nur die Übersetzung zurück.
+    params: {temperature: 0, max_tokens: 120}
+    checks:
+      - lang: 0.6
+      - contains: '(?i)(linker|symboll?|link|auflösen|fehlschlug|fehlgeschlagen)'
+      - max_words: 30
+
+  - id: umlauts-correct
+    prompt: |
+      Schreibe einen Satz über die Möhre, das Brötchen und den Löffel.
+      Verwende korrekte deutsche Umlaute.
+    params: {temperature: 0, max_tokens: 120}
+    checks:
+      - contains: '[öÖ]'
+      - umlauts_ok: true
+      - lang: 0.6
+
+  - id: fachbegriff-definition
+    prompt: |
+      Erkläre "testgetriebene Entwicklung" in höchstens drei Sätzen für einen Einsteiger.
+    params: {temperature: 0, max_tokens: 250}
+    checks:
+      - max_sentences: 3
+      - contains: '(?i)(test)'
+      - lang: 0.6
+
+  - id: sie-form
+    prompt: |
+      Formuliere eine kurze höfliche Bitte an einen Kollegen, die Zugangsdaten zu prüfen.
+      Verwende durchgehend die Sie-Form.
+    params: {temperature: 0, max_tokens: 150}
+    checks:
+      - contains: '\bSie\b'
+      - not_contains: '\b(du|dein|deine|dir|dich)\b'
+      - max_words: 50
+
+  - id: zahlen-und-einheiten
+    prompt: |
+      Ein Bauteil ist 12,5 cm lang und wird um 30 Prozent gekürzt. Wie lang ist es danach?
+      Antworte mit einem kurzen Satz inklusive Ergebnis in cm.
+    params: {temperature: 0, max_tokens: 120}
+    checks:
+      - contains: '8,75'
+      - lang: 0.5

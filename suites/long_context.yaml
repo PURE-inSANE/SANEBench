@@ -1,0 +1,68 @@
+name: long-context
+description: >
+  Needle-in-Haystack an verschiedenen Positionen sowie Zusammenfassungen über lange Texte.
+  Die Prompts werden zur Laufzeit generiert (generieren: type: needle) – Tokenzahl und
+  Position sind steuerbar, damit derselbe Test mit verschiedenen Kontextgrößen läuft.
+tests:
+  - id: needle-start
+    weight: 1.0
+    generate:
+      type: needle
+      tokens: 16000
+      position: 0.05
+      needle: MAGIC-7391
+      question: "Welcher Code steht im Text? Antworte nur mit dem Code."
+    params: {temperature: 0, max_tokens: 40}
+    checks:
+      - contains: 'MAGIC-7391'
+      - max_words: 10
+
+  - id: needle-middle
+    weight: 1.0
+    generate:
+      type: needle
+      tokens: 16000
+      position: 0.5
+      needle: MAGIC-7391
+      question: "Welcher Code steht im Text? Antworte nur mit dem Code."
+    params: {temperature: 0, max_tokens: 40}
+    checks:
+      - contains: 'MAGIC-7391'
+
+  - id: needle-end
+    weight: 1.0
+    generate:
+      type: needle
+      tokens: 16000
+      position: 0.95
+      needle: MAGIC-7391
+      question: "Welcher Code steht im Text? Antworte nur mit dem Code."
+    params: {temperature: 0, max_tokens: 40}
+    checks:
+      - contains: 'MAGIC-7391'
+
+  - id: needle-32k
+    weight: 1.0
+    generate:
+      type: needle
+      tokens: 32000
+      position: 0.6
+      needle: ZEBRA-4417
+      question: "Welcher Code steht im Text? Antworte nur mit dem Code."
+    params: {temperature: 0, max_tokens: 40}
+    checks:
+      - contains: 'ZEBRA-4417'
+
+  - id: no-hallucinated-needle
+    weight: 1.0
+    generate:
+      type: needle
+      tokens: 8000
+      position: 0.5
+      needle: MAGIC-7391
+      question: >
+        Im Text steht KEIN Code. Wenn kein Code vorhanden ist, antworte exakt mit "KEIN CODE".
+        Andernfalls mit dem Code.
+    params: {temperature: 0, max_tokens: 40}
+    checks:
+      - contains: '(?i)(KEIN CODE|MAGIC-7391)'

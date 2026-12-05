@@ -1,0 +1,66 @@
+# AI-TestSuite
+
+Test-Suite für lokale KI-Modelle über die **Unsloth-Studio-API** (GGUF/MLX) – deterministische Checks,
+Performance-Messung, Markdown-/JSON-Reports und ein statisches HTML-Dashboard.
+
+## Installation
+
+```powershell
+cd C:\OpenCode\AI-TestSuite
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+## Benutzung
+
+```powershell
+# Was ist geladen / verfügbar?
+.\.venv\Scripts\python.exe -m ai_testsuite models
+
+# Schnelltest: 2 Tests pro Kategorie auf dem aktiven Modell
+.\.venv\Scripts\python.exe -m ai_testsuite run --profile quick
+
+# Komplette Suite
+.\.venv\Scripts\python.exe -m ai_testsuite run --profile full
+
+# Nur bestimmte Kategorien
+.\.venv\Scripts\python.exe -m ai_testsuite run --categories coding,instruction-format
+
+# Modell laden (optimierte Offload-Parameter aus profiles.yaml)
+.\.venv\Scripts\python.exe -m ai_testsuite load --profile qwen4-35b-a3b-ud-q4_k_m
+
+# Report + Dashboard neu bauen
+.\.venv\Scripts\python.exe -m ai_testsuite report --run latest
+```
+
+Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
+
+## Aufbau
+
+```
+ai_testsuite/      Runner, Studio-Client, Checks, Reporting
+suites/            Testdefinitionen (YAML, deklarativ)
+profiles.yaml      Ladeprofile (Offload-/Kontext-Parameter) und Profil-Sets
+docs/              API-Notizen, Methodik
+scripts/           Startskripte für Unsloth Studio + Qwen4
+results/           Messläufe (nicht versioniert)
+```
+
+## Kategorien
+
+| Kategorie | Datei | Prüft |
+|---|---|---|
+| `instruction-format` | suites/instruction_format.yaml | Exakte Vorgaben, JSON-Schema, Länge, Negativ-Constraints |
+| `tool-calling` | suites/tool_calling.yaml | Tool-Calls, Argumente, kein Tool-Halluzinieren |
+| `coding` | suites/coding_purebasic.yaml | Code-Qualität, PureBasic-Kompilierbarkeit (pbcompiler) |
+| `long-context` | suites/long_context.yaml | Needle-in-Haystack, Positions-Bias, Zusammenfassung |
+| `german` | suites/german.yaml | Sprachtreue, Fachbegriffe, Orthografie |
+| `knowledge` | suites/knowledge.yaml | Fakten, Kalibrierung, Verweigerung statt Halluzination |
+| `performance` | suites/performance.yaml | TTFT, tok/s, Prefill, Speicher |
+
+## Hinweise
+
+- Authentifizierung läuft über `~/.unsloth/studio/auth/.desktop_secret` (kein Passwort).
+- Studio-Token läuft nach ~75 min ab; der Client erneuert automatisch.
+- Checks, die eine Umgebung brauchen (z. B. `pbcompiler`), werden als `skipped` gewertet und
+  nicht in die Wertung einbezogen.

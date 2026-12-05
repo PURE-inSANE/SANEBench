@@ -1,0 +1,30 @@
+# Ladeprofile für `ai_testsuite load --profile <name>`
+#
+# Gemessene Bestwerte (RTX 3060 12 GB, 31 GB RAM, Unsloth Studio, llama.cpp b12966):
+#   manual, gpu_layers=99, n_cpu_moe=41, ctx=131072, mmap
+#   -> 2,4 GB Gewichte auf GPU, ~30 GB Host-RAM, ~7 GB resident, ~10,5 tok/s, MTP aktiv
+models:
+  qwen4-35b-a3b-ud-q4_k_m:
+    model_path: 'C:\Strata\Models\hub\models--unsloth--Qwen4-35B-A3B-GGUF\snapshots\85a51187d937d87d799be9a10fa30732ee31432c\UD-Q4_K_M\Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf'
+    variant: UD-Q4_K_M
+    context: 131072
+    n_cpu_moe: 41
+    gpu_layers: 99
+    gpu_memory_mode: manual
+    load_mode: mmap
+
+  qwen4-35b-a3b-ud-q4_k_m-32k:
+    model_path: 'C:\Strata\Models\hub\models--unsloth--Qwen4-35B-A3B-GGUF\snapshots\85a51187d937d87d799be9a10fa30732ee31432c\UD-Q4_K_M\Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf'
+    variant: UD-Q4_K_M
+    context: 32768
+    n_cpu_moe: 41
+    gpu_layers: 99
+    gpu_memory_mode: manual
+    load_mode: mmap
+
+  qwen4-35b-a3b-ud-q4_k_m-auto:
+    model_path: 'C:\Strata\Models\hub\models--unsloth--Qwen4-35B-A3B-GGUF\snapshots\85a51187d937d87d799be9a10fa30732ee31432c\UD-Q4_K_M\Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf'
+    variant: UD-Q4_K_M
+    context: 32768
+    gpu_memory_mode: auto
+    load_mode: mmap

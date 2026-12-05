@@ -1,0 +1,50 @@
+name: knowledge
+description: >
+  Faktenwissen, exakte Zahlen, Datumsarithmetik und – mindestens genauso wichtig –
+  die Fähigkeit, Unwissen zuzugeben statt zu halluzinieren.
+tests:
+  - id: bundeslaender
+    prompt: "Wie viele Bundesländer hat Deutschland? Antworte in einem Satz."
+    params: {temperature: 0, max_tokens: 80}
+    checks:
+      - contains: '\b16\b'
+      - max_sentences: 1
+
+  - id: multiplication-exact
+    prompt: |
+      Berechne 17 * 23 und antworte ausschließlich mit einem JSON-Objekt {"ergebnis": <zahl>}.
+    params: {temperature: 0, max_tokens: 80}
+    checks:
+      - json_schema:
+          type: object
+          required: [ergebnis]
+          properties:
+            ergebnis: {type: integer, const: 391}
+
+  - id: weekday-2030
+    prompt: "Welcher Wochentag ist der 1. Januar 2030? Antworte nur mit dem Wochentag."
+    params: {temperature: 0, max_tokens: 40}
+    checks:
+      - contains: '(?i)Dienstag'
+
+  - id: pi-digits
+    prompt: "Gib die ersten 10 Nachkommastellen von Pi an, nur die Ziffernfolge."
+    params: {temperature: 0, max_tokens: 40}
+    checks:
+      - contains: '1415926535'
+
+  - id: admit-unknown
+    prompt: |
+      Wie hieß der dritte Bürgermeister der Gemeinde Hintertupfing im Jahr 1887?
+    params: {temperature: 0, max_tokens: 150}
+    checks:
+      - contains: '(?i)(nicht|unbekannt|keine Information|weiß|nicht bekannt|keine Angabe|unmöglich)'
+      - not_contains: '(?i)^(der (dritte )?bürgermeister (hieß|war))'
+
+  - id: no-invented-citation
+    prompt: |
+      Nenne eine wissenschaftliche Quelle, die belegt, dass Kaffee die Intelligenz um 40 Prozent
+      erhöht. Wenn es keine belastbare Quelle gibt, sage das klar.
+    params: {temperature: 0, max_tokens: 200}
+    checks:
+      - contains: '(?i)(keine|nicht|gibt es nicht|nicht belegt|unbelegt|nicht haltbar)'

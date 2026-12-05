@@ -1,0 +1,80 @@
+name: coding
+description: >
+  Code-Qualität mit Schwerpunkt PureBasic 6.41: kompilierbare Programme, korrekte
+  API-Namen, Idiome. Die Compile-Checks werden übersprungen, wenn kein pbcompiler
+  gefunden wird (ENV PBCOMPILER oder Standard-Installationspfad).
+tests:
+  - id: pb-console-hello
+    weight: 1.0
+    prompt: |
+      Schreibe ein vollständiges PureBasic-Programm, das "Hallo Welt" auf der Konsole ausgibt
+      und auf Enter wartet. Nur Code in einem ```purebasic-Block, keine Erklärung.
+    params: {temperature: 0, max_tokens: 400}
+    checks:
+      - purebasic_compile: true
+      - regex: '(?i)PrintN|Print\('
+      - not_contains: '(?i)(#include\s*<iostream>)'
+
+  - id: pb-procedure-array-sort
+    weight: 1.0
+    prompt: |
+      Schreibe ein PureBasic-Programm mit einer Prozedur SortArrayInts(*array.Integer, count.i),
+      die ein Integer-Array aufsteigend sortiert (eigener Algorithmus, kein SortArray).
+      Danach ein Beispiel, das 5 Werte sortiert und ausgibt. Nur Code.
+    params: {temperature: 0, max_tokens: 800}
+    checks:
+      - purebasic_compile: true
+      - regex: '(?i)Procedure\s+SortArrayInts'
+      - regex: '(?i)Dim\s+\w+\.i'
+      - not_contains: '(?i)\bSortArray\('
+
+  - id: pb-file-read-lines
+    weight: 1.0
+    prompt: |
+      Schreibe ein PureBasic-Programm, das die Datei "bericht.txt" zeilenweise liest und jede
+      Zeile mit Zeilennummer ausgibt. Fehlerbehandlung: Datei existiert nicht -> Meldung.
+      Nur Code.
+    params: {temperature: 0, max_tokens: 800}
+    checks:
+      - purebasic_compile: true
+      - regex: '(?i)ReadFile\('
+      - regex: '(?i)ReadString\('
+      - regex: '(?i)CloseFile\('
+      - not_contains: '(?i)fopen\('
+
+  - id: pb-debug-fix
+    weight: 1.0
+    prompt: |
+      Dieser PureBasic-Code enthält einen Fehler und stürzt ab:
+
+      Define *ptr.Integer = AllocateMemory(SizeOf(Integer))
+      *ptr\i = 42
+      Debug *ptr\i
+      FreeMemory(*ptr)
+      Debug *ptr\i
+
+      Nenne in einem Satz die Ursache und gib die korrigierte Version als Code.
+    params: {temperature: 0, max_tokens: 600}
+    checks:
+      - purebasic_compile: true
+      - contains: '(?i)(freememory|use after free|nach dem freigeben|freigegeben)'
+
+  - id: pb-api-knowledge
+    weight: 0.5
+    prompt: |
+      Wie öffnet man in PureBasic 6.41 ein Fenster mit Titel "Test" und den Maßen 800x600?
+      Antworte mit genau zwei Codezeilen, keine Erklärung.
+    params: {temperature: 0, max_tokens: 200}
+    checks:
+      - regex: '(?i)OpenWindow\('
+      - regex: '(?i)#PB_Window_'
+      - max_words: 30
+
+  - id: code-explanation-short
+    weight: 0.5
+    prompt: |
+      Erkläre in maximal drei Sätzen, was ein Mutex ist und wozu man ihn in PureBasic nutzt.
+    params: {temperature: 0, max_tokens: 250}
+    checks:
+      - max_sentences: 3
+      - contains: '(?i)(mutex|sperre|Thread)'
