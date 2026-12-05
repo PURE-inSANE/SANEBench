@@ -38,8 +38,8 @@ Stand 2026-12-05: **173 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 | 14 Determinismus-Canary | fertig |
 | 15 Backend-Adapter (OpenAI-kompatibel, probe, parity) | fertig (Adapter, Probe, Run-Vergleich) |
 | 16 Lokalisierung (locales, --lang) | fertig (UI + Item-Varianten + Fortschritt + GUI-Umschalter) |
-| 7 Bild-Track (Diffusion) | **offen** (kein Diffusionsmodell installiert) |
-| 4b 3D-Silhouettentest | **offen** (braucht Grafikkontext/Session) |
+| 7 Bild-Track (Diffusion) | umgesetzt; echter Lauf offen (kein Diffusionsmodell installiert) |
+| 4b 3D-Silhouettentest | umgesetzt; echter Lauf offen (headless, braucht Grafikkontext) |
 
 ### Verifikation (letzter Durchgang)
 
