@@ -176,6 +176,9 @@ def cmd_run(args) -> int:
         canary=canary,
         canary_repeats=args.canary_repeats,
         extensions=exts,
+        judge_mode=args.judge,
+        judge_samples=args.judge_samples,
+        judge_model=args.judge_model,
     )
     out = runner.save(run_obj)
     md_path, html_path = report.write_reports(run_obj.run_id)
@@ -183,6 +186,13 @@ def cmd_run(args) -> int:
     print()
     print(t("run.summary", overall=summary['aggregate']['overall'],
             pass_k=summary['aggregate']['pass_k'], ci=summary['aggregate']['ci']))
+    soft = summary.get("soft") or {}
+    if soft.get("items"):
+        print(f"Soft-Judge ({soft.get('mode')}, {soft.get('model')}, "
+              f"Rubric v{soft.get('rubric_version')}): {len(soft['items'])} Items – "
+              f"nicht im Gesamtwert.")
+    elif soft.get("error"):
+        print(f"Soft-Judge nicht ausgeführt: {soft['error']}")
     print(t("run.report_paths", md=md_path, html=html_path))
     return 0 if not summary["aggregate"]["errors"] else 3
 
@@ -233,6 +243,14 @@ def cmd_replay(args) -> int:
     agg = aggregate(new_results)
     print(f"Replay: {run_dir.name}")
     print(f"  alt: {old_overall}   neu: {agg['overall']}   pass^k: {agg['pass_k']}")
+    soft = summary.get("soft") or {}
+    if soft.get("items"):
+        print(f"  Soft-Judge ({soft.get('mode')}, {soft.get('model')}, "
+              f"Rubric v{soft.get('rubric_version')}) – nicht im Gesamtwert:")
+        for item_id, entry in sorted(soft["items"].items())[:25]:
+            print(f"    {item_id}: {report.soft_cell(entry)}")
+    elif soft.get("error"):
+        print(f"  Soft-Judge: {soft['error']}")
     if not changes:
         print("  keine Änderung – Checks und Antworten sind konsistent.")
         return 0
@@ -574,6 +592,13 @@ def main(argv=None) -> int:
                     help="Community-Extensions laden (Verzeichnis oder Name unter extensions/)")
     sp.add_argument("--allow-untrusted", action="store_true",
                     help="exec-Items aus Extensions ausführen (nur nach Prüfung des Codes)")
+    sp.add_argument("--judge", choices=["off", "local", "cloud", "both"], default="off",
+                    help="Optionaler Soft-Judge: lokales Modell, Cloud-URL oder beides "
+                         "(Default: off; nie im Hauptscore)")
+    sp.add_argument("--judge-samples", type=int, default=3,
+                    help="Antworten je Item für Median/agreement (Default 3)")
+    sp.add_argument("--judge-model", metavar="ID",
+                    help="Richter-Modell (Default: getestetes Modell bzw. SANEBENCH_JUDGE_MODEL)")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("autotune", help="Beste Ladekonfiguration messen (gecacht)")

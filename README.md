@@ -35,6 +35,9 @@ python -m venv .venv
 # Determinismus-Canary: 3 Items zweimal bei temperature 0 wiederholen
 .\.venv\Scripts\python.exe -m sanebench run --profile quick --canary 3
 
+# Optionaler Soft-Judge (Rubric 1–5, Median aus 3 Samples, nie im Hauptscore)
+.\.venv\Scripts\python.exe -m sanebench run --profile quick --judge local --judge-samples 3
+
 # Modell laden (optimierte Offload-Parameter aus profiles.yaml)
 .\.venv\Scripts\python.exe -m sanebench load --profile qwen4-35b-a3b-ud-q4_k_m
 

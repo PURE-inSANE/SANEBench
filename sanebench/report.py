@@ -30,6 +30,31 @@ def _fmt_pct(value) -> str:
     return f"{value * 100:.0f} %"
 
 
+def soft_cell(entry) -> str:
+    """Kompakte Darstellung eines Soft-Judge-Eintrags (auch local/cloud-Paare)."""
+    if not isinstance(entry, dict):
+        return "–"
+    if entry.get("error"):
+        return f"Fehler: {str(entry['error'])[:80]}"
+    values = [entry.get("aufgabenbezug"), entry.get("korrektheit"),
+              entry.get("klarheit")]
+    if all(isinstance(v, (int, float)) for v in values):
+        total = entry.get("total")
+        agreement = entry.get("agreement")
+        text = "/".join(str(v) for v in values)
+        if total is not None:
+            text += f" ({total}/15"
+            if agreement is not None:
+                text += f", agreement {agreement}"
+            text += ")"
+        return text
+    parts = []
+    for key in ("local", "cloud"):
+        if isinstance(entry.get(key), dict):
+            parts.append(f"{key}: {soft_cell(entry[key])}")
+    return " · ".join(parts) if parts else "–"
+
+
 def build_markdown(summary: dict) -> str:
     meta = summary.get("meta", {})
     inf = meta.get("inference", {}) or {}
@@ -92,19 +117,67 @@ def build_markdown(summary: dict) -> str:
     lines.append("")
     lines.append("## Einzelergebnisse")
     lines.append("")
-    lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Checks |")
-    lines.append("|---|---|---:|---:|---:|---:|---|")
+    soft = summary.get("soft") or {}
+    soft_items = soft.get("items") or {}
+    if soft_items:
+        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | soft | Checks |")
+        lines.append("|---|---|---:|---:|---:|---:|---|---|")
+    else:
+        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Checks |")
+        lines.append("|---|---|---:|---:|---:|---:|---|")
     for r in summary.get("results", []):
         ttft = r.get("ttft_s")
         checks = ", ".join(
             f"{'✓' if c['passed'] else ('–' if c['skipped'] else '✗')} {c['check']}"
             for c in r.get("checks", [])
         )
-        lines.append(
-            f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | {_fmt_pct(r.get('pass_k'))} | "
-            f"{r.get('tok_per_s', 0) or 0:.1f} | "
-            f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {checks} |"
-        )
+        if soft_items:
+            lines.append(
+                f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | "
+                f"{_fmt_pct(r.get('pass_k'))} | {r.get('tok_per_s', 0) or 0:.1f} | "
+                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | "
+                f"{soft_cell(soft_items.get(r['id'], {}))} | {checks} |"
+            )
+        else:
+            lines.append(
+                f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | "
+                f"{_fmt_pct(r.get('pass_k'))} | {r.get('tok_per_s', 0) or 0:.1f} | "
+                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {checks} |"
+            )
+    if soft_items:
+        lines.append("")
+        lines.append("## Soft-Judge (optional, nicht im Gesamtwert)")
+        lines.append("")
+        lines.append(f"Modus `{soft.get('mode')}` · Modell `{soft.get('model')}` · "
+                     f"Rubric v{soft.get('rubric_version')} · "
+                     f"{len(soft_items)} Items")
+        if soft.get("error"):
+            lines.append("")
+            lines.append(f"**Nicht ausgeführt:** {soft['error']}")
+        lines.append("")
+        lines.append("| Test | Aufgabenbezug | Korrektheit | Klarheit | Gesamt | agreement | Begründung |")
+        lines.append("|---|---:|---:|---:|---:|---:|---|")
+        for item_id, entry in sorted(soft_items.items()):
+            nested = isinstance(entry, dict) and (
+                isinstance(entry.get("local"), dict)
+                or isinstance(entry.get("cloud"), dict))
+            variants = ([(key, entry.get(key)) for key in ("local", "cloud")]
+                        if nested else [("", entry)])
+            for backend, value in variants:
+                name = f"{item_id} ({backend})" if backend else item_id
+                if not isinstance(value, dict):
+                    lines.append(f"| {name} | – | – | – | – | – | – |")
+                    continue
+                if value.get("error"):
+                    reason = str(value["error"]).replace("|", "\\|")
+                    lines.append(f"| {name} | – | – | – | – | – | {reason} |")
+                    continue
+                beg = str(value.get("begruendung") or "").replace("\n", " ")
+                beg = beg.replace("|", "\\|")[:160]
+                lines.append(
+                    f"| {name} | {value.get('aufgabenbezug', '–')} | "
+                    f"{value.get('korrektheit', '–')} | {value.get('klarheit', '–')} | "
+                    f"{value.get('total', '–')}/15 | {value.get('agreement', '–')} | {beg} |")
     failed = [r for r in summary.get("results", []) if r.get("score") is not None and r["score"] < 1.0]
     if failed:
         lines.append("")
@@ -166,7 +239,7 @@ DASHBOARD_TEMPLATE = """<!doctype html>
 <h2>Tests</h2>
 <p><input id="q" placeholder="Filter (Test, Kategorie, Check) …"></p>
 <table><thead><tr><th>Kategorie</th><th>Test</th><th>Score</th><th>tok/s</th><th>TTFT</th>
-<th>Checks</th></tr></thead><tbody id="rows"></tbody></table>
+<th>Checks</th><th>Soft</th></tr></thead><tbody id="rows"></tbody></table>
 <script>
 const DATA = __DATA__;
 const pct = v => v === null || v === undefined ? '–' : (v * 100).toFixed(0) + ' %';
@@ -204,9 +277,20 @@ document.getElementById('cats').innerHTML = Object.entries(DATA.aggregate.catego
      <td>${c.tests}</td><td>${c.skipped_checks}</td></tr>`).join('');
 
 function renderRows(filter) {
+  const soft = (DATA.soft && DATA.soft.items) || {};
+  function softText(e) {
+    if (!e) return '–';
+    if (e.error) return 'Err';
+    if (e.aufgabenbezug !== undefined && e.aufgabenbezug !== null)
+      return `${e.aufgabenbezug}/${e.korrektheit}/${e.klarheit}`;
+    const parts = [];
+    for (const key of ['local', 'cloud']) if (e[key]) parts.push(`${key}: ${softText(e[key])}`);
+    return parts.length ? parts.join(' · ') : '–';
+  }
   const f = (filter || '').toLowerCase();
   document.getElementById('rows').innerHTML = DATA.results.filter(r => {
-    const hay = (r.category + ' ' + r.id + ' ' + r.checks.map(c => c.check).join(' ')).toLowerCase();
+    const hay = (r.category + ' ' + r.id + ' ' + r.checks.map(c => c.check).join(' ')
+      + ' ' + softText(soft[r.id])).toLowerCase();
     return !f || hay.includes(f);
   }).map(r => {
     const checks = r.checks.map(c =>
@@ -215,7 +299,8 @@ function renderRows(filter) {
     const t = r.ttft_s === null || r.ttft_s === undefined ? '–' : (r.ttft_s*1000).toFixed(0) + ' ms';
     return `<tr><td>${esc(r.category)}</td><td>${esc(r.id)}</td>
       <td><span class="pill ${cls(r.score)}">${pct(r.score)}</span></td>
-      <td>${(r.tok_per_s||0).toFixed(1)}</td><td>${t}</td><td>${checks}</td></tr>`;
+      <td>${(r.tok_per_s||0).toFixed(1)}</td><td>${t}</td><td>${checks}</td>
+      <td>${esc(softText(soft[r.id]))}</td></tr>`;
   }).join('');
 }
 renderRows('');

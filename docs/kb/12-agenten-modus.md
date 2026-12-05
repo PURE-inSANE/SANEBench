@@ -1,6 +1,6 @@
 # 12 – Agenten-Modus und Soft-Judge
 
-Stand 2026-12-05 · Status: **umgesetzt (Paket 9)**
+Stand 2026-12-05 · Status: **umgesetzt (Paket 10)**
 
 Der Agent ist **Bedien- und Deutungsschicht**. Alle Zahlen kommen aus dem deterministischen Core.
 

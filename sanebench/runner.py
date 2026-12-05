@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, energy, hashes, store
+from . import config, energy, hashes, judge as judgemod, store
 from . import exec as execmod
 from .checks import run_checks
 from .stats import compare_outputs, pass_flags, weighted_mean, wilson_interval
@@ -37,6 +38,7 @@ class TestRun:
     started_at: float = field(default_factory=time.time)
     results: list[dict] = field(default_factory=list)
     meta: dict = field(default_factory=dict)
+    soft: dict | None = None
 
     @property
     def dir(self) -> Path:
@@ -379,12 +381,79 @@ def run_canary(studio: Studio, model: str, tests: list[tuple[str, dict]],
     return {"enabled": True, "items": items, "deterministic": deterministic, "diff": diff}
 
 
+def _soft_judge(studio: Studio, model: str, results: list[dict], run_id: str,
+                mode: str, samples: int, judge_model: str | None,
+                log=None) -> dict:
+    """Bewertet eine Stichprobe; Ergebnis ist `soft`, nie Teil des Hauptscores."""
+    targets = judgemod.select_items(results, "failures+10%", run_id=run_id)
+    soft: dict = {
+        "rubric_version": judgemod.RUBRIC_VERSION,
+        "mode": mode,
+        "model": "",
+        "items": {},
+    }
+    if not targets:
+        soft["model"] = judge_model or model
+        return soft
+
+    by_id = {str(r.get("id", "")): r for r in results}
+    items: list[dict] = []
+    for item_id in targets:
+        res = by_id.get(item_id, {})
+        response = ""
+        for attempt in res.get("attempts") or []:
+            text = str((attempt.get("response") or {}).get("text") or "")
+            if text.strip():
+                response = text
+                break
+        items.append({"id": item_id, "prompt": res.get("prompt", ""),
+                      "response": response})
+    if log:
+        log("soft_judge_start", mode=mode, items=len(items),
+            samples=max(1, samples))
+
+    if mode == "local":
+        effective = judge_model or model
+        soft["model"] = effective
+        soft["items"] = judgemod.judge_batch(studio, effective, items, samples,
+                                             backend="local")
+    elif mode == "cloud":
+        effective = judge_model or os.environ.get("SANEBENCH_JUDGE_MODEL") or ""
+        soft["model"] = effective
+        soft["items"] = judgemod.judge_batch(None, effective, items, samples,
+                                             backend="cloud")
+    else:  # both
+        local_model = judge_model or model
+        cloud_model = judge_model or os.environ.get("SANEBENCH_JUDGE_MODEL") or ""
+        local_items = judgemod.judge_batch(studio, local_model, items, samples,
+                                           backend="local")
+        cloud_items = judgemod.judge_batch(None, cloud_model, items, samples,
+                                           backend="cloud")
+        for item_id in set(local_items) | set(cloud_items):
+            soft["items"][item_id] = {
+                "local": local_items.get(item_id),
+                "cloud": cloud_items.get(item_id),
+            }
+        soft["model"] = f"local:{local_model} + cloud:{cloud_model}"
+        soft["models"] = {"local": local_model, "cloud": cloud_model}
+    return soft
+
+
 def run(model: str, categories: list[str] | None = None, limit: int | None = None,
         max_tokens_override: int | None = None, test_ids: list[str] | None = None,
         repeats: int = 1, progress=print, system_watt: float | None = None,
         price_kwh: float | None = None, measure_energy: bool = False,
         canary: int = 0, canary_repeats: int = 2,
-        extensions: list[dict] | None = None) -> TestRun:
+        extensions: list[dict] | None = None,
+        judge_mode: str = "off", judge_samples: int = 3,
+        judge_model: str | None = None) -> TestRun:
+    if judge_mode not in ("off", "local", "cloud", "both"):
+        raise SystemExit(f"Unbekannter Judge-Modus: {judge_mode}")
+    if judge_mode in ("cloud", "both"):
+        ok, reason = judgemod.cloud_configured()
+        if not ok:
+            raise SystemExit(reason)
+
     studio = Studio()
     try:
         status = studio.status()
@@ -426,6 +495,12 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         "item_hashes": item_hashes,
         "inference": {k: status.get(k) for k in hashes.STATUS_FIELDS},
         "hardware": hardware,
+        "judge": {
+            "mode": judge_mode,
+            "samples": max(1, judge_samples),
+            "model": judge_model or (model if judge_mode != "off" else None),
+            "rubric_version": judgemod.RUBRIC_VERSION,
+        } if judge_mode != "off" else None,
     }
 
     store.RunStore(run_obj.dir)  # Verzeichnis anlegen
@@ -486,6 +561,28 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
             tokens=tokens,
         )
 
+    if judge_mode != "off":
+        try:
+            run_obj.soft = _soft_judge(
+                studio, model, run_obj.results, run_obj.run_id,
+                judge_mode, max(1, judge_samples), judge_model,
+                log=run_handle.event)
+            count = len(run_obj.soft.get("items") or {})
+            progress(f"Soft-Judge ({judge_mode}): {count} Items bewertet – "
+                     f"nicht im Gesamtwert")
+        except judgemod.JudgeError as exc:
+            progress(f"WARNUNG: Soft-Judge fehlgeschlagen: {exc}")
+            run_obj.soft = {
+                "rubric_version": judgemod.RUBRIC_VERSION,
+                "mode": judge_mode,
+                "model": judge_model or model,
+                "items": {},
+                "error": str(exc),
+            }
+        run_handle.event("soft_judge", mode=judge_mode,
+                         items=len(run_obj.soft.get("items") or {}),
+                         model=run_obj.soft.get("model"))
+
     run_handle.event("run_end", tests=len(run_obj.results))
     return run_obj
 
@@ -542,6 +639,8 @@ def save(run_obj: TestRun) -> Path:
         "aggregate": aggregate(run_obj.results),
         "results": summary_results,
     }
+    if run_obj.soft:
+        summary["soft"] = run_obj.soft
     run_handle.write_manifest({
         "run_id": run_obj.run_id,
         "model": run_obj.model,
@@ -552,6 +651,7 @@ def save(run_obj: TestRun) -> Path:
         "repeats": run_obj.meta.get("repeats"),
         "item_hashes": run_obj.meta.get("item_hashes"),
         "inference": run_obj.meta.get("inference"),
+        "judge": run_obj.meta.get("judge"),
         "client": {"python": run_obj.meta.get("python"), "platform": run_obj.meta.get("platform")},
     })
     run_handle.write_summary(summary)
