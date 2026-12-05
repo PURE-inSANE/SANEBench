@@ -144,3 +144,44 @@ Run → publish bundle (manifest + summary + events, zstd)
   aus Modelltexten. Filter (Text, Trust, Reproduktion) laufen als minimales Inline-JS.
 - **Deployment:** `site/` als Pages-Artefakt veröffentlichen; `results/` bleibt unversioniert.
 
+## 9. Umgebungs-Fingerprint
+
+Jeder Run hält fest, **unter welchen Randbedingungen** er entstanden ist. Das reicht als
+Fingerprint: IDs, Pfade und SHA-256-Hashes – keine Prompt-Texte, keine Schlüssel.
+
+```jsonc
+{
+  "harness":      {"name": "sanebench", "version": "0.1.0", "python": "3.12", "platform": "..."},
+  "instructions": [{"path": "AGENTS.md", "sha256": "...", "lines": 87}],
+  "agents":       [{"id": "implementer", "model": "provider/model", "prompt_sha256": "...", "lines": 40}],
+  "skills":       [{"id": "run-suite", "sha256": "...", "lines": 60}],
+  "plugins":      [{"id": "opencode-plugin-x"}],
+  "mcp":          [{"name": "browser", "type": "local", "tool_count": 12}],
+  "agents_config":[{"id": "build", "model": "provider/model"}]
+}
+```
+
+**Was:** `run` erfasst `AGENTS.md` (Projekt + `~/.config/opencode`), Agenten- und
+Skill-Dateien, Plugin-/Provider-Namen, MCP-Server und Agent-IDs aus `opencode.jsonc`.
+
+**Warum:** Zwei Runs mit gleichem Modell, gleicher Suite und gleicher Hardware sind nur
+vergleichbar, wenn auch Harness-Kontext und Konfiguration übereinstimmen. Der Hash steht als
+`meta.environment_hash` in `summary.json` und im Manifest; Änderungen an einer Datei ändern ihn.
+
+**Was nie:** Prompt-Inhalte, Systemprompts, API-Keys, Tokens, Passwörter, URL-Query oder
+Userinfo. `collect_environment` übernimmt nur Namen und Hashes. Vor jeder Ausgabe laufen
+`scan_text`/`redact_environment`; `meta.environment_warnings` enthält ausschließlich
+`severity`/`kind`/`count`, keine Zitate.
+
+Drei Modi (`sanebench --share-env … run`):
+
+| Modus | `meta.environment` | Zusatzdatei |
+|---|---|---|
+| `none` | nur Harness-Name/-Version | – |
+| `fingerprint` (Default) | vollständiger Fingerprint | – |
+| `details` | vollständiger Fingerprint | `environment.raw.json` **nur lokal** |
+
+`environment.raw.json` enthält die unredigierte Fassung, wird aber von `bundle.build_bundle`
+ausgeschlossen und darf nicht veröffentlicht werden. Die Detail-Veröffentlichung folgt in
+Teil 2.
+

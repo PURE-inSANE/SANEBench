@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import agentic as agenticmod
-from . import config, energy, estimate, hashes, images, judge as judgemod, store, threed
+from . import config, energy, environment, estimate, hashes, images, judge as judgemod, store, threed
 from . import exec as execmod
 from .checks import run_checks
 from .stats import compare_outputs, pass_flags, weighted_mean, wilson_interval
@@ -863,16 +863,26 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         canary: int = 0, canary_repeats: int = 2,
         extensions: list[dict] | None = None,
         judge_mode: str = "off", judge_samples: int = 3,
-        judge_model: str | None = None) -> TestRun:
+        judge_model: str | None = None,
+        share_env: str = "fingerprint") -> TestRun:
     started = time.perf_counter()
     if item_lang not in ("de", "en"):
         raise SystemExit(f"Unbekannte Item-Sprache: {item_lang}")
     if judge_mode not in ("off", "local", "cloud", "both"):
         raise SystemExit(f"Unbekannter Judge-Modus: {judge_mode}")
+    if share_env not in environment.SHARE_ENV_MODES:
+        raise ValueError(
+            f"Unbekannter share_env-Modus: {share_env} "
+            f"(erlaubt: {', '.join(environment.SHARE_ENV_MODES)})")
     if judge_mode in ("cloud", "both"):
         ok, reason = judgemod.cloud_configured()
         if not ok:
             raise SystemExit(reason)
+
+    env = environment.collect_environment()
+    env_hash = environment.fingerprint(env)
+    _env_redacted, env_findings = environment.redact_environment(env)
+    env_warnings = environment.summarize_findings(env_findings)
 
     studio = Studio()
     visual_only = bool(categories) and set(categories) == {"visual"}
@@ -915,6 +925,9 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         "suite_hash": suite_hash,
         "config_fp": config_fp,
         "hardware_fp": hardware_fp,
+        "environment_hash": env_hash,
+        "environment_mode": share_env,
+        "environment_warnings": env_warnings,
         "repeats": max(1, repeats),
         "item_lang": item_lang,
         "item_hashes": item_hashes,
@@ -927,8 +940,21 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
             "rubric_version": judgemod.RUBRIC_VERSION,
         } if judge_mode != "off" else None,
     }
+    if share_env == "none":
+        harness = env.get("harness") or {}
+        run_obj.meta["environment"] = {
+            "harness": {"name": harness.get("name"),
+                        "version": harness.get("version")}}
+    else:
+        # Fingerprint: nur IDs/Hashes. Rohinhalte stehen nie in summary.json.
+        run_obj.meta["environment"] = env
 
     store.RunStore(run_obj.dir)  # Verzeichnis anlegen
+    if share_env == "details":
+        # Rohfassung nur lokal; bundle.py schließt die Datei aus.
+        (run_obj.dir / "environment.raw.json").write_text(
+            json.dumps(env, ensure_ascii=False, indent=2, sort_keys=True),
+            encoding="utf-8")
     run_handle = store.RunStore(run_obj.dir)
     run_handle.event("run_start", model=model, suite_hash=suite_hash,
                      config_fp=config_fp, hardware_fp=hardware_fp, repeats=max(1, repeats))

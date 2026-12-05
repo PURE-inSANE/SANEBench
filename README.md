@@ -50,6 +50,10 @@ python -m venv .venv
 # Optionaler Soft-Judge (Rubric 1–5, Median aus 3 Samples, nie im Hauptscore)
 .\.venv\Scripts\python.exe -m sanebench run --profile quick --judge local --judge-samples 3
 
+# Umgebungs-Metadaten: Fingerprint (Default) oder Details nur lokal im Run-Ordner
+.\.venv\Scripts\python.exe -m sanebench --share-env fingerprint run --profile quick
+.\.venv\Scripts\python.exe -m sanebench --share-env details run --profile quick
+
 # Modell laden (optimierte Offload-Parameter aus profiles.yaml)
 .\.venv\Scripts\python.exe -m sanebench load --profile qwen4-35b-a3b-ud-q4_k_m
 

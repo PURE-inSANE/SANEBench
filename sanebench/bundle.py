@@ -16,6 +16,9 @@ import time
 import zipfile
 from pathlib import Path
 
+# Lokale Zusatzdateien, die nie in ein veröffentlichbares Bundle gehören.
+BUNDLE_EXCLUDE = {"environment.raw.json"}
+
 
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
@@ -31,7 +34,9 @@ def build_bundle(run_dir: Path, out_path: Path | None = None) -> Path:
     out = out_path or run_dir.parent / f"{run_dir.name}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    files = [p for p in run_dir.rglob("*") if p.is_file() and p.name != "checksums.json"]
+    files = [p for p in run_dir.rglob("*")
+             if p.is_file() and p.name != "checksums.json"
+             and p.name not in BUNDLE_EXCLUDE]
     checksums = {"created": time.strftime("%Y-%m-%dT%H:%M:%S"),
                  "run_id": run_dir.name,
                  "files": {str(p.relative_to(run_dir)).replace("\\", "/"): _sha256(p) for p in files}}
@@ -40,7 +45,7 @@ def build_bundle(run_dir: Path, out_path: Path | None = None) -> Path:
 
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for p in run_dir.rglob("*"):
-            if p.is_file():
+            if p.is_file() and p.name not in BUNDLE_EXCLUDE:
                 zf.write(p, p.relative_to(run_dir).as_posix())
     return out
 

@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import agentic_run, backends, config, i18n, parity, report, runner
+from . import agentic_run, backends, config, environment, i18n, parity, report, runner
 from .i18n import t
 from .studio import Studio, StudioError
 
@@ -196,6 +196,7 @@ def cmd_run(args) -> int:
         judge_mode=args.judge,
         judge_samples=args.judge_samples,
         judge_model=args.judge_model,
+        share_env=args.share_env,
     )
     if not args.quiet:
         print()  # Fortschrittszeile abschließen
@@ -809,6 +810,10 @@ def main(argv=None) -> int:
     common.add_argument("--base-url", default=None,
                         help="Basis-URL des OpenAI-kompatiblen Backends "
                              "(überschreibt SANEBENCH_BASE_URL/Default für diesen Aufruf)")
+    common.add_argument("--share-env", choices=list(environment.SHARE_ENV_MODES),
+                        default="fingerprint",
+                        help="Umgebungs-Metadaten im Lauf: none, fingerprint oder details "
+                             "(Default fingerprint; nur run wertet das Flag aus)")
     p = argparse.ArgumentParser(prog="sanebench", parents=[common],
                                 description="KI-Modell-Test-Suite (Unsloth Studio)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -844,6 +849,9 @@ def main(argv=None) -> int:
                     help="Sprache der Test-Prompts (Default de; unabhängig von --lang)")
     sp.add_argument("--quiet", action="store_true",
                     help="Fortschrittszeile unterdrücken")
+    sp.add_argument("--share-env", choices=list(environment.SHARE_ENV_MODES),
+                    default=argparse.SUPPRESS,
+                    help="Umgebungs-Metadaten: none, fingerprint (Default) oder details")
     sp.add_argument("--system-watt", type=float,
                     help="Verbrauch des restlichen Systems in W (Wandmessgerät; Env: SANEBENCH_SYSTEM_WATT)")
     sp.add_argument("--price-kwh", type=float,
