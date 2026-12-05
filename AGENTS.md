@@ -40,6 +40,9 @@ Vor jedem Lauf: `sanebench estimate` für die Dauer. Vor `publish`: `sanebench v
   `docs/kb/12-agenten-modus.md` §7. Der Runner-Agentic-Test ist davon nicht betroffen.
 - **Worker sequenziell:** Bei lokalem Modell nie mehrere Worker gleichzeitig starten –
   `parallel_slots` bleibt 1, sonst Timeouts; Slots nicht erhöhen (KV-Cache pro Slot).
+- **Test-Isolation:** Agentic-Test-Agenten dürfen nur `agentic_runs/**` lesen/schreiben
+  (per V2-`permissions`), Worker gar keine Tools. `docs/`, `suites/`, `sanebench/` sind
+  für sie tabu. Details: `docs/kb/12-agenten-modus.md` §7.
 
 ## Befehle
 

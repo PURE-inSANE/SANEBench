@@ -128,7 +128,7 @@ Konfiguration in `~/.config/opencode/opencode.jsonc` (oberste Ebene):
 | Default | `1` – ein Subagent darf **keine** weiteren starten |
 | Agentic-Tests | vor dem Start `subagent_depth >= 3` setzen (Orchestrator → Worker → ggf. Reparatur-Worker) |
 | Obergrenze | 3 reicht für die Voxel-Pagode; höher nur mit explizitem Budget (Worker-Zahl, Zeit, Compile-Versuche) |
-| Wirksamkeit | wird beim Session-/Prozessstart gelesen – nach Änderung OpenCode neu starten |
+| Wirksamkeit | neue Sessions/Subagenten laden die Regeln beim Start; laufende Sessions behalten ihre Regeln – im Zweifel `/reload` oder `opencode service restart` |
 | Prüfung | Mini-Test: Orchestrator beauftragen, genau einen Worker zu starten; erwartet `ORCHESTRATOR-OK WORKER-OK` |
 | Abgrenzung | der Runner-Agentic-Test braucht das **nicht**: er delegiert per Chat-Aufruf, nicht per Subagent-Tool |
 
@@ -154,3 +154,24 @@ Mehrere Worker **gleichzeitig** sind bei lokalen Modellen keine gute Idee:
 
 Im Runner (`agentic.py`) sind die Worker-Aufrufe ohnehin sequenziell – dort entsteht das
 Problem nicht.
+
+### Isolation: nur der Run-Ordner
+
+Ein Test-Agent darf **nicht** das Projekt lesen oder aendern. Beide Agenten sind in ihrer
+Frontmatter per V2-`permissions` eingeschraenkt:
+
+| Agent | erlaubt | verboten |
+|---|---|---|
+| `voxel-orchestrator` | `read`/`edit`/`glob` nur `agentic_runs/**`; Shell nur `cd agentic_runs*`, `*pbcompiler.exe*`, `*pagode.exe*`; Subagent nur `voxel-worker` | alles andere: `docs/`, `suites/`, `sanebench/`, Git, Netz, fremde Agenten |
+| `voxel-worker` | nichts (nur Textantwort) | alle Tools |
+
+Regeln (last match wins): erst `{action:"*",resource:"*",effect:"deny"}`, danach die
+Ausnahmen. `steps` begrenzt die Runden (Orchestrator 20, Worker 4).
+
+Der Run-Ordner wird **pro Test** angelegt (`agentic_runs/<test>_<modell>/`). Wer es noch
+strenger braucht, kopiert die Agent-Datei und setzt den Pfad exakt auf diesen Ordner statt
+auf `agentic_runs/**`. Der Test selbst bekommt nur den Ordnerpfad im Prompt – kein
+Projektwissen, keine Doku, keine Suite.
+
+Wichtig: Die Einschraenkung gilt fuer **neue** Subagenten-Sessions. Laufende Sessions
+behalten ihre geladenen Regeln; im Zweifel `/reload` oder `opencode service restart`.
