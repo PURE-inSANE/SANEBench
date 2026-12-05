@@ -168,6 +168,21 @@ def find_pbcompiler() -> str | None:
     return shutil.which("pbcompiler")
 
 
+def _image_path_from_ctx(arg, ctx: dict | None) -> Path | None:
+    """Bildpfad aus dem Kontext (oder optionalem ``file``-Argument)."""
+    ctx = ctx or {}
+    if isinstance(arg, str) and arg:
+        return Path(arg)
+    if isinstance(arg, dict) and arg.get("file"):
+        name = Path(str(arg["file"]))
+        base = ctx.get("image_path")
+        if name.is_absolute() or not base:
+            return name
+        return Path(base).parent / name
+    base = ctx.get("image_path")
+    return Path(base) if base else None
+
+
 # --------------------------------------------------------------------------
 # Check-Dispatch
 # --------------------------------------------------------------------------
@@ -370,6 +385,65 @@ def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = Non
         if errors:
             return bad("; ".join(errors[:6]))
         return ok(f"{filename} {width}x{height}, {len(data)} B")
+    if name == "image_exists":
+        path = _image_path_from_ctx(arg, ctx)
+        if path is None:
+            return skip("kein Bildpfad im Kontext")
+        try:
+            if not path.exists():
+                return bad(f"Datei fehlt: {path}")
+            size = path.stat().st_size
+            if size <= 100:
+                return bad(f"zu klein: {size} B (min >100)")
+            with path.open("rb") as fh:
+                signature = fh.read(8)
+            if signature != b"\x89PNG\r\n\x1a\n":
+                return bad(f"keine PNG-Signatur: {signature!r}")
+            try:
+                from PIL import Image
+                with Image.open(path) as img:
+                    img.verify()
+            except ImportError:
+                pass
+            except Exception as exc:
+                return bad(f"PNG nicht lesbar: {exc}")
+        except OSError as exc:
+            return bad(f"Datei nicht lesbar: {exc}")
+        return ok(f"{path.name}, {size} B, PNG")
+    if name == "image_similarity":
+        opts = arg if isinstance(arg, dict) else {}
+        try:
+            threshold = float(opts.get("min_ssim",
+                                       arg if isinstance(arg, (int, float)) else 0.85))
+        except (TypeError, ValueError):
+            threshold = 0.85
+        path = _image_path_from_ctx(opts, ctx)
+        reference = (ctx or {}).get("reference")
+        if not reference:
+            return skip("keine Referenz")
+        reference = Path(reference)
+        if not reference.exists():
+            return skip(f"Referenz fehlt: {reference}")
+        if path is None or not path.exists():
+            return bad("erzeugtes Bild fehlt")
+        similarity = (ctx or {}).get("image_similarity")
+        if not similarity:
+            from . import images as imagemod
+            similarity = imagemod.compare_images(path, reference)
+        if similarity.get("error"):
+            return skip(f"Vergleich nicht möglich: {similarity['error']}")
+        ssim = similarity.get("ssim")
+        mad = similarity.get("mad")
+        if ssim is not None:
+            value = float(ssim)
+            label = f"SSIM {value:.3f}"
+        elif mad is not None:
+            value = 1.0 - float(mad)
+            label = f"1-MAD {value:.3f} (MAD {float(mad):.3f})"
+        else:
+            return skip("keine Vergleichskennzahl")
+        detail = f"{label} ≥ {threshold:.2f} ({similarity.get('method')})"
+        return ok(detail) if value >= threshold else bad(detail)
     if name == "metrics":
         return {"check": "metrics", "passed": True, "skipped": False,
                 "detail": f"{result.tok_per_s:.1f} tok/s, "

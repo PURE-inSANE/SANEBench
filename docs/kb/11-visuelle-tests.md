@@ -1,6 +1,6 @@
 # 11 – Visuelle Tests (2D/3D mit Bordmitteln)
 
-Stand 2026-12-05 · Status: **konzipiert** (Umsetzung siehe `docs/plan/roadmap.md`)
+Stand 2026-12-05 · Status: **Paket 2 umgesetzt, Bild-Track vorbereitet** (Umsetzung siehe `docs/plan/roadmap.md`)
 
 Ziel: Prüfen, ob generierter Grafik-Code **wirkt** – nicht nur, ob er kompiliert. Nur mit
 PureBasic-Bordmitteln (VectorDrawing, Ogre), damit jeder User die Tests ohne Zusatzsoftware fahren
@@ -174,3 +174,25 @@ Der Test darf nicht durch Abmalen der Vorlage bestehen:
 Das Goldbild bleibt dabei **nicht** die Wahrheit im Sinne der Suite: es wird aus der `spec.json`
 erzeugt, die weiterhin die prüfbare Grundlage ist. Für die Rekonstruktionsaufgabe ist es aber die
 Eingabe – und damit Teil des `suite_hash`.
+
+## 9. Bild-Track für Diffusionsmodelle (Paket 7)
+
+Status: **Paket 7 umgesetzt; ohne Diffusionsmodell skipped.** Es ist bewusst kein Bildmodell
+vorausgesetzt. Der Track prüft zuerst das Backend und meldet ohne Endpunkt alle Items der Kategorie
+`visual` als `skipped` mit Grund `kein Bild-Backend` – nie als Modellfehler.
+
+- `sanebench/images.py`
+  - `image_backend_available()` prüft `GET /api/inference/images/status`; Exception, 404 und 501
+    ergeben `available: False` (kein Werfen nach außen).
+  - `generate_image()` sendet `POST /api/inference/images/generate` mit `{prompt, seed, size}` und
+    schreibt die PNG-Bytes. Ohne Backend: `{ok: False, skipped: True, error: "kein Bild-Backend"}`.
+  - `compare_images()` nutzt SSIM, wenn `scikit-image` importierbar ist; sonst eine normalisierte
+    mittlere absolute Differenz über Pillow (`method: "pillow"`, `ssim: null`). Pillow bleibt die
+    einzige harte Abhängigkeit.
+  - `run_image_item()` erzeugt Prompt-Bild, vergleicht optional gegen `reference` und wertet die
+    Checks aus. Ohne Backend `{skipped: True, reason: "kein Bild-Backend"}`.
+- Checks: `image_exists` (Datei > 100 B, PNG-Signatur) und `image_similarity` (`min_ssim`, Default
+  0.85). Ohne Referenz ist `image_similarity` `skipped`, nicht `fail`.
+- Suite: `suites/visual_diffusion.yaml` (Kategorie `visual`, zwei Prompt-Items). `reference` bleibt
+  dort leer; ein gesetztes Referenzbild aktiviert den Ähnlichkeitsvergleich.
+

@@ -108,7 +108,8 @@ ansprechen; Studio bleibt der Default:
 .\.venv\Scripts\python.exe -m sanebench --base-url http://127.0.0.1:8080 models
 ```
 
-Geplant: `sweep`, `image`. Community-Extensions (`ext`) sind als Kern umgesetzt
+Geplant: `sweep`; der Bild-Track (`image`) ist vorbereitet, braucht aber ein installiertes
+Diffusionsmodell. Community-Extensions (`ext`) sind als Kern umgesetzt
 (Format, Loader, `ext list/validate/rate/status`, `run --extensions`, 2-von-2-Regel);
 die Registry folgt.
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
@@ -126,6 +127,7 @@ Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 | `german` | suites/german.yaml | Sprachtreue, Fachbegriffe, Orthografie |
 | `knowledge` | suites/knowledge.yaml | Fakten, Kalibrierung, Verweigerung statt Halluzination |
 | `performance` | suites/performance.yaml | TTFT, tok/s, Prefill, Speicher |
+| `visual` | suites/visual_diffusion.yaml | Bild-Track: `image_exists`/`image_similarity`; ohne Bild-Backend `skipped` |
 
 ## Hinweise
 
@@ -133,3 +135,6 @@ Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 - Studio-Token läuft nach ~75 min ab; der Client erneuert automatisch.
 - Checks, die eine Umgebung brauchen (z. B. `pbcompiler`), werden als `skipped` gewertet und
   nicht in die Wertung einbezogen.
+- Der Bild-Track (`suites/visual_diffusion.yaml`, Kategorie `visual`) prüft zuerst das
+  Diffusions-Backend. Fehlt es, werden alle Bild-Items als `skipped` (`kein Bild-Backend`)
+  ausgewiesen statt als Fehlschlag.

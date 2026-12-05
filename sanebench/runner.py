@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, energy, hashes, judge as judgemod, store
+from . import config, energy, hashes, images, judge as judgemod, store
 from . import exec as execmod
 from .checks import run_checks
 from .stats import compare_outputs, pass_flags, weighted_mean, wilson_interval
@@ -197,7 +197,75 @@ def run_with_loop(studio: Studio, model: str, messages: list[dict], test: dict,
     return result, ex, rounds, log
 
 
-def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: int) -> dict:
+def _run_image_attempt(studio: Studio, test: dict, category: str, attempt: int,
+                       workdir: Path | None) -> dict:
+    """Bild-Item über den Visual-Pfad; ohne Backend sauber als skipped."""
+    started = time.time()
+    target = Path(workdir) if workdir else (config.RESULTS_DIR / "_artifacts_tmp")
+    outcome = images.run_image_item(studio, test, target)
+    skipped = bool(outcome.get("skipped"))
+    if skipped:
+        reason = outcome.get("reason") or "kein Bild-Backend"
+        checks = [{"check": "image_backend", "passed": False, "skipped": True,
+                   "detail": reason}]
+        score = None
+        error = None
+    else:
+        checks = outcome.get("checks") or []
+        scored = [c for c in checks if not c["skipped"]]
+        passed = [c for c in scored if c["passed"]]
+        score = (len(passed) / len(scored)) if scored else None
+        error = outcome.get("error")
+    response = ChatResult()
+    return {
+        "attempt": attempt,
+        "response": response.to_dict(),
+        "checks": checks,
+        "exec": None,
+        "rounds": 0,
+        "score": score,
+        "error": error,
+        "duration_s": round(time.time() - started, 2),
+        "skipped": skipped,
+        "image": outcome.get("image"),
+        "similarity": outcome.get("similarity"),
+    }
+
+
+def _skipped_image_test(test: dict, category: str, repeats: int, reason: str) -> dict:
+    """Ergebnis für ein Bild-Item, wenn das Backend fehlt (Status skipped)."""
+    attempts = []
+    for i in range(1, max(1, repeats) + 1):
+        attempts.append({
+            "attempt": i,
+            "response": ChatResult().to_dict(),
+            "checks": [{"check": "image_backend", "passed": False, "skipped": True,
+                        "detail": reason}],
+            "exec": None,
+            "rounds": 0,
+            "score": None,
+            "error": None,
+            "duration_s": 0.0,
+            "skipped": True,
+        })
+    return {
+        "id": test.get("id", ""),
+        "category": category,
+        "version": int(test.get("version", 1)),
+        "weight": float(test.get("weight", 1.0)),
+        "prompt": str(test.get("prompt") or "")[:2000],
+        "attempts": attempts,
+        "score": None,
+        "pass_k": None,
+        "skipped": True,
+        "skip_reason": reason,
+    }
+
+
+def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: int,
+                workdir: Path | None = None) -> dict:
+    if category == "visual" or test.get("type") == "image":
+        return _run_image_attempt(studio, test, category, attempt, workdir)
     messages = []
     if test.get("system"):
         messages.append({"role": "system", "content": test["system"]})
@@ -259,15 +327,19 @@ def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: 
 
 
 def run_test(studio: Studio, model: str, test: dict, category: str, repeats: int,
-             log=None) -> dict:
+             log=None, workdir: Path | None = None) -> dict:
     attempts = []
     for i in range(1, max(1, repeats) + 1):
-        att = run_attempt(studio, model, test, category, i)
+        att = run_attempt(studio, model, test, category, i, workdir=workdir)
         attempts.append(att)
         if log:
             log("attempt", item=test.get("id", ""), attempt=i, score=att["score"],
                 error=att["error"], tok_per_s=att["response"].get("tok_per_s"))
-    pass1, passk = pass_flags([a["score"] for a in attempts])
+    all_skipped = bool(attempts) and all(a.get("skipped") for a in attempts)
+    if all_skipped:
+        pass1, passk = None, None
+    else:
+        pass1, passk = pass_flags([a["score"] for a in attempts])
     return {
         "id": test.get("id", ""),
         "category": category,
@@ -277,6 +349,10 @@ def run_test(studio: Studio, model: str, test: dict, category: str, repeats: int
         "attempts": attempts,
         "score": pass1,
         "pass_k": passk,
+        "skipped": all_skipped,
+        "skip_reason": (attempts[0].get("skip_reason")
+                        or next((c.get("detail") for c in attempts[0]["checks"]
+                                 if c.get("skipped")), None)) if all_skipped else None,
     }
 
 
@@ -455,13 +531,17 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
             raise SystemExit(reason)
 
     studio = Studio()
+    visual_only = bool(categories) and set(categories) == {"visual"}
     try:
         status = studio.status()
     except StudioError as exc:
-        raise SystemExit(f"Studio nicht erreichbar unter {config.STUDIO_URL}: {exc}")
+        if not visual_only:
+            raise SystemExit(f"Studio nicht erreichbar unter {config.STUDIO_URL}: {exc}")
+        progress(f"Studio-Status nicht verfügbar ({exc}); prüfe nur das Bild-Backend.")
+        status = {}
 
     if model in ("", "active", None):
-        model = status.get("active_model") or ""
+        model = status.get("active_model") or ("diffusion" if visual_only else "")
     if not model:
         raise SystemExit("Kein Modell angegeben und keines aktiv geladen.")
 
@@ -474,7 +554,7 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         "gpu_memory_mode": status.get("gpu_memory_mode"),
         "load_mode": status.get("requested_load_mode"),
     }
-    if not model_info["model_path"]:
+    if not model_info["model_path"] and not visual_only:
         raise SystemExit("Kein Modellpfad im Status (model_identifier fehlt) – Modell bitte vorher laden.")
 
     suite_hash, item_hashes = hashes.suite_hashes()
@@ -509,6 +589,13 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
                      config_fp=config_fp, hardware_fp=hardware_fp, repeats=max(1, repeats))
 
     tests = collect_tests(categories, limit, test_ids, extensions)
+    image_state: dict | None = None
+    visual_items = [t for c, t in tests if c == "visual"]
+    if visual_items:
+        image_state = images.image_backend_available(studio)
+        if not image_state.get("available"):
+            progress(f"Bild-Track: {len(visual_items)} Items skipped "
+                     f"(kein Bild-Backend: {image_state.get('reason')})")
     if extensions:
         # Extensions sind nicht Teil des Core-Scores; Versionen werden im
         # Manifest des Laufs festgehalten.
@@ -526,15 +613,32 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
     try:
         for i, (cat, test) in enumerate(tests, 1):
             test["_model_info"] = model_info
-            try:
-                ensure_model(studio, model, model_info)
-            except StudioError as exc:
-                progress(f"[{i}/{len(tests)}] WARNUNG: {exc}")
+            if cat == "visual" and image_state is not None \
+                    and not image_state.get("available"):
+                res = _skipped_image_test(test, cat, max(1, repeats), "kein Bild-Backend")
+                run_obj.results.append(res)
+                progress(f"[{i}/{len(tests)}] SKIP {cat}/{res['id']} "
+                         f"(kein Bild-Backend)")
+                continue
+            if cat != "visual":
+                try:
+                    ensure_model(studio, model, model_info)
+                except StudioError as exc:
+                    progress(f"[{i}/{len(tests)}] WARNUNG: {exc}")
             if max_tokens_override:
                 test.setdefault("params", {})["max_tokens"] = max_tokens_override
-            res = run_test(studio, model, test, cat, max(1, repeats), log=run_handle.event)
+            res = run_test(studio, model, test, cat, max(1, repeats),
+                           log=run_handle.event,
+                           workdir=run_obj.dir / "artifacts" / cat)
             run_obj.results.append(res)
-            mark = "OK " if res["pass_k"] >= 0.999 else ("P1" if res["score"] and res["score"] > 0 else "ERR")
+            if res["score"] is None and res.get("skipped"):
+                mark = "SKIP"
+            elif res["pass_k"] is not None and res["pass_k"] >= 0.999:
+                mark = "OK "
+            elif res["score"]:
+                mark = "P1"
+            else:
+                mark = "ERR"
             tok = res["attempts"][-1]["response"].get("tok_per_s", 0)
             progress(f"[{i}/{len(tests)}] {mark} {cat}/{res['id']} "
                      f"pass@1={res['score']} pass^k={res['pass_k']} {tok:.1f} tok/s")
@@ -604,6 +708,7 @@ def save(run_obj: TestRun) -> Path:
                 "attempt": a["attempt"],
                 "score": a["score"],
                 "error": a["error"],
+                "skipped": bool(a.get("skipped")),
                 "checks": a["checks"],
                 "exec": a.get("exec"),
                 "usage": a["response"].get("usage", {}),
@@ -622,6 +727,8 @@ def save(run_obj: TestRun) -> Path:
             "weight": r["weight"],
             "score": r["score"],
             "pass_k": r["pass_k"],
+            "skipped": bool(r.get("skipped")),
+            "skip_reason": r.get("skip_reason"),
             "attempts": attempts,
             # Kompatibilitätsfelder für Report/Dashboard (erster Versuch, Mittel für Durchsatz)
             "checks": first.get("checks", []),

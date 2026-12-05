@@ -500,7 +500,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 4 teilweise | T2/T3-Items (2D-spec umgesetzt) | Fehlerinjektion, 64k/128k-Kurven, Widerspruchstests, Item-Familien | 3–4 |
 | 5 OK | GUI Stufe 1 | Run, Fortschritt, Tabelle/Filter, Radar/Pareto | 2 |
 | 6 teilweise | Publish + Leaderboard | Bundle, Schema, CI, Pages, Trust/Reports | 3 |
-| 7 | Bild-Track | VLM-Rubric, SSIM, Betriebsmetriken | 2–3 |
+| 7 teilweise | Bild-Track | VLM-Rubric, SSIM, Betriebsmetriken (Implementierung fertig, echter Lauf braucht Diffusionsmodell) | 2–3 |
 | 8 OK | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
 | 9 OK | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**) | 2–3 |
 | 10 OK | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |

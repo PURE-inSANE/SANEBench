@@ -50,6 +50,8 @@ tests:
 | `exec_stderr_empty` | `true` | stderr ist leer |
 | `exec_artifact` | `{name}` | Artefakt wurde erzeugt (Hash vorhanden) |
 | `image_spec` | Spec-Dict inkl. `file` | PNG-Artefakt erfüllt Canvas/Hintergrund/Proben/Formen; Pillow fehlt → `skipped` |
+| `image_exists` | `true` (Pfad aus Kontext) | Datei existiert, > 100 Bytes, gültige PNG-Signatur |
+| `image_similarity` | `{min_ssim: 0.85}` | Ähnlichkeit zur `reference` ≥ Schwelle; ohne Referenz `skipped` |
 | `metrics` | `true` | immer „bestanden", liefert nur Messwerte ins Detail |
 
 ## Unterstütztes JSON-Schema (Teilmenge)

@@ -30,6 +30,7 @@ SUITE_FILES = {
     "german": "german.yaml",
     "knowledge": "knowledge.yaml",
     "performance": "performance.yaml",
+    "visual": "visual_diffusion.yaml",
 }
 
 # Auflösung der Profil-Sets für `run --profile`

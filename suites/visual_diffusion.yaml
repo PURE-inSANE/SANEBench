@@ -1,0 +1,24 @@
+name: visual_diffusion
+description: >
+  Bild-Track für Diffusionsmodelle. Ohne installiertes Bild-Backend werden alle
+  Items als skipped mit Grund "kein Bild-Backend" gemeldet – nicht als Modell-
+  fehler. Ein optionales `reference`-Bild aktiviert zusätzlich `image_similarity`.
+category: visual
+tests:
+  - id: visual-roter-kreis
+    category: visual
+    prompt: "roter Kreis auf weissem Grund"
+    seed: 0
+    size: "512x512"
+    reference: ""
+    checks:
+      - image_exists: true
+
+  - id: visual-blauer-balken
+    category: visual
+    prompt: "blauer Balken horizontal"
+    seed: 0
+    size: "512x512"
+    reference: ""
+    checks:
+      - image_exists: true
