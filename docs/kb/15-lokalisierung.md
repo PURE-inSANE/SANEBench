@@ -1,6 +1,6 @@
 # 15 – Lokalisierung
 
-Stand: 2026-12-05 · Status: **Paket 16 vollständig: UI-Kataloge, Item-Varianten (EN), Fortschrittsausgabe; GUI-Umschalter folgt separat**
+Stand: 2026-12-05 · Status: **Paket 16 abgeschlossen inkl. GUI-Umschalter**
 
 Ziel: SANEBench ist auf GitHub für ein internationales Publikum nutzbar. Deutsch bleibt die
 Entwicklungssprache, Englisch wird die Standardsprache der Veröffentlichung.
@@ -49,7 +49,10 @@ PDF-Erzeugung bleibt `tools/build_docs.py`; pro Sprache ein Aufruf.
 
 ## 4. GUI
 
-Sprachumschalter in den Einstellungen, sofort wirksam (kein Neustart), gespeichert in `config.yaml`.
+Sprachumschalter in der Navigation jeder Seite (`DE` / `EN`), sofort wirksam (kein Neustart).
+Auflösung pro Request: `?lang=de|en` > Cookie `sanebench_lang` > `SANEBENCH_LANG` > `en`.
+`?lang=…` setzt das Cookie (`Path=/; SameSite=Lax`); ein ungültiger Wert wird ignoriert.
+Die JSON-API unter `/api/...` bleibt sprachneutral, `?lang` ändert dort nichts.
 Zahlen- und Datumsformate folgen der Sprache (`de-DE` vs. `en-US`), Währungen bleiben explizit
 (`€` vs. `$` mit Quelle).
 
@@ -58,7 +61,6 @@ Zahlen- und Datumsformate folgen der Sprache (`de-DE` vs. `en-US`), Währungen b
 1. Katalog-Gerüst + `--lang` (1 Tag)
 2. Alle CLI-/Report-Strings extrahieren, EN übersetzen (0,5–1 Tag)
 3. EN-README + EN-USER_GUIDE + PDF (0,5 Tag)
-4. GUI-Umschalter (Teil von GUI Stufe 2)
 
 ## 6. Fallstricke
 

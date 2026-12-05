@@ -54,7 +54,7 @@ class TestUI(unittest.TestCase):
 
     def test_setup_page_without_studio(self):
         with mock.patch.object(config, "STUDIO_URL", "http://127.0.0.1:9"):
-            code, body = self._get("/setup")
+            code, body = self._get("/setup?lang=de")
         self.assertEqual(code, 200)
         self.assertIn(b"Werkzeuge", body)
         self.assertIn(b"Pfade", body)

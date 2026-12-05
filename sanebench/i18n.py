@@ -5,8 +5,10 @@ Auflösung: ``--lang`` > ``SANEBENCH_LANG`` > ``config.yaml`` (Feld ``lang``) > 
 """
 from __future__ import annotations
 
+import contextvars
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import config
@@ -17,6 +19,10 @@ DEFAULT = "en"
 
 _catalogs: dict[str, dict[str, str]] = {}
 _language: str | None = None
+
+# Pro Request (Web-UI) gesetzte Sprache; thread-/task-lokal statt global.
+_request_language: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "sanebench_request_lang", default=None)
 
 
 def _normalize(code) -> str | None:
@@ -69,6 +75,26 @@ def current_language() -> str:
     return _language
 
 
+def normalize_language(code) -> str | None:
+    """Öffentliche Fassung von ``_normalize`` (Sprachcode prüfen)."""
+    return _normalize(code)
+
+
+def active_language() -> str:
+    """Sprache des laufenden Requests, sonst die globale Einstellung."""
+    return _request_language.get() or current_language()
+
+
+@contextmanager
+def language(code=None):
+    """Sprache für den aktuellen Request-Kontext setzen (Web-UI)."""
+    token = _request_language.set(normalize_language(code) or current_language())
+    try:
+        yield active_language()
+    finally:
+        _request_language.reset(token)
+
+
 def _catalog(code: str) -> dict[str, str]:
     if code not in _catalogs:
         path = LOCALES_DIR / f"{code}.json"
@@ -82,7 +108,7 @@ def _catalog(code: str) -> dict[str, str]:
 
 def t(key: str, **kwargs) -> str:
     """Text für ``key`` in der aktiven Sprache; Fallback aktuell -> en -> key."""
-    code = current_language()
+    code = active_language()
     template = _catalog(code).get(key)
     if template is None:
         template = _catalog(DEFAULT).get(key)

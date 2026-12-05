@@ -91,6 +91,8 @@ Läufe mit Filter, unter `/setup` Hardware, aktives Modell samt Offload, Werkzeu
 unter `/autotune` die gemessenen Ladekonfigurationen aus `results/autotune.json` (Button „Neu
 messen“ startet einen quick-Lauf) und unter `/publish` den Bundle-Export je Lauf. Dieselben Daten
 sind als JSON unter `/api/...` verfügbar; zusätzliche Abhängigkeiten sind nicht nötig.
+Die UI-Sprache wählt der Umschalter `DE`/`EN` in der Navigation oder `?lang=de`/`?lang=en`
+(bleibt im Cookie `sanebench_lang`); ohne Angabe gilt `SANEBENCH_LANG`, sonst Englisch.
 
 ## Dokumentation
 
