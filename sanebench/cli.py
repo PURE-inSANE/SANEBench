@@ -143,6 +143,26 @@ def cmd_run(args) -> int:
     print(t("run.starting", categories=cats_label,
             limit=limit if limit is not None else "-", repeats=args.repeat))
 
+    exts: list[dict] = []
+    if args.extensions:
+        from . import extensions as extmod
+        try:
+            exts, skipped = extmod.resolve(args.extensions,
+                                           allow_untrusted=args.allow_untrusted)
+        except extmod.ExtensionError as exc:
+            print(f"Extensions-Fehler: {exc}")
+            return 2
+        for entry in skipped:
+            item = f" [{entry['item']}]" if entry.get("item") else ""
+            print(f"Extension übersprungen: {entry.get('id')}{item}: {entry.get('reason')}")
+        for ext in exts:
+            print(f"Extension: {ext['id']} v{ext['version']} "
+                  f"({len(ext['tests'])} Items, exec={ext['safety'].get('exec')})")
+        if not exts:
+            print("WARNUNG: keine Extension-Items geladen – es laufen nur Core-Tests.")
+    elif args.allow_untrusted:
+        print("Hinweis: --allow-untrusted ohne --extensions hat keine Wirkung.")
+
     run_obj = runner.run(
         model=args.model or "active",
         categories=cats,
@@ -155,6 +175,7 @@ def cmd_run(args) -> int:
         measure_energy=args.energy,
         canary=canary,
         canary_repeats=args.canary_repeats,
+        extensions=exts,
     )
     out = runner.save(run_obj)
     md_path, html_path = report.write_reports(run_obj.run_id)
@@ -180,7 +201,11 @@ def cmd_replay(args) -> int:
     new_results = []
 
     for res in summary["results"]:
-        suite = config.load_suite(res["category"])
+        try:
+            suite = config.load_suite(res["category"])
+        except KeyError:
+            # Community-Extension: Items liegen nicht in suites/, Replay offen.
+            continue
         test = next((t for t in suite["tests"] if t["id"] == res["id"]), None)
         if not test:
             continue
@@ -325,6 +350,69 @@ def cmd_agent(args) -> int:
     return 0
 
 
+def cmd_ext_list(args) -> int:
+    """Verfügbare Community-Extensions tabellarisch anzeigen."""
+    from . import extensions as extmod
+
+    root = Path(args.root)
+    try:
+        exts, skipped = extmod.load_all(root, allow_untrusted=True)
+    except extmod.ExtensionError as exc:
+        print(f"Extensions-Fehler: {exc}")
+        return 2
+
+    rows = [{"id": e["id"], "version": e["version"],
+             "items": len(e["tests"]), "license": e["license"],
+             "exec": e["safety"].get("exec", False)} for e in exts]
+    id_w = max([len("Extension")] + [len(r["id"]) for r in rows])
+    ver_w = max([len("Version")] + [len(r["version"]) for r in rows])
+    lic_w = max([len("Lizenz")] + [len(r["license"]) for r in rows])
+    print(f"{'Extension':<{id_w}}  {'Version':<{ver_w}}  {'Items':>5}  "
+          f"{'Lizenz':<{lic_w}}  exec")
+    print(f"{'-' * id_w}  {'-' * ver_w}  {'-' * 5}  {'-' * lic_w}  ----")
+    for r in rows:
+        print(f"{r['id']:<{id_w}}  {r['version']:<{ver_w}}  {r['items']:>5}  "
+              f"{r['license']:<{lic_w}}  {'ja' if r['exec'] else 'nein'}")
+    if not rows:
+        print("(keine Extensions gefunden)")
+    for s in skipped:
+        print(f"  übersprungen: {s.get('id')}: {s.get('reason')}")
+    return 0 if not skipped else 1
+
+
+def cmd_ext_validate(args) -> int:
+    """Manifest und Items prüfen; Exit 1 bei Fehlern."""
+    from . import extensions as extmod
+
+    path = Path(args.path)
+    if (path / extmod.MANIFEST_NAME).exists() or path.name == extmod.MANIFEST_NAME:
+        targets = [path]
+    elif path.is_dir():
+        targets = list(extmod._candidates(path))
+    else:
+        print(f"Pfad nicht gefunden: {path}")
+        return 2
+    if not targets:
+        print(f"Keine Extension unter {path} gefunden")
+        return 1
+
+    code = 0
+    for target in targets:
+        try:
+            ext = extmod.load_extension(target)
+        except extmod.ExtensionError as exc:
+            print(f"FEHLER  {target}: {exc}")
+            code = 1
+            continue
+        for warning in ext["warnings"]:
+            print(f"WARNUNG {ext['id']}: {warning}")
+        print(f"OK      {ext['id']} {ext['version']} "
+              f"({len(ext['tests'])} Items, Lizenz {ext['license']})")
+        if ext["safety"].get("exec"):
+            print(f"        exec-Items: nur mit --allow-untrusted ausführbar")
+    return code
+
+
 def cmd_report(args) -> int:
     if args.compare:
         print(report.compare(args.compare))
@@ -391,6 +479,10 @@ def main(argv=None) -> int:
                     help="Strompreis in €/kWh (Env: SANEBENCH_PRICE_KWH)")
     sp.add_argument("--energy", action=argparse.BooleanOptionalAction, default=True,
                     help="Energiemessung über nvidia-smi (Default: an)")
+    sp.add_argument("--extensions", metavar="DIR|NAME",
+                    help="Community-Extensions laden (Verzeichnis oder Name unter extensions/)")
+    sp.add_argument("--allow-untrusted", action="store_true",
+                    help="exec-Items aus Extensions ausführen (nur nach Prüfung des Codes)")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("autotune", help="Beste Ladekonfiguration messen (gecacht)")
@@ -442,6 +534,18 @@ def main(argv=None) -> int:
     sp.add_argument("--runs", nargs="+", metavar="RUN",
                     help="Run-IDs (oder 'latest'); mindestens zwei")
     sp.set_defaults(func=cmd_parity)
+
+    sp = sub.add_parser("ext", help="Community-Extensions verwalten")
+    extsub = sp.add_subparsers(dest="ext_cmd", required=True)
+
+    sel = extsub.add_parser("list", help="Extensions tabellarisch anzeigen")
+    sel.add_argument("--root", default=str(config.EXTENSIONS_DIR),
+                     help="Wurzelverzeichnis (Default: extensions/)")
+    sel.set_defaults(func=cmd_ext_list)
+
+    sel = extsub.add_parser("validate", help="Manifest und Items prüfen")
+    sel.add_argument("path", help="Extension-Verzeichnis oder Wurzelverzeichnis")
+    sel.set_defaults(func=cmd_ext_validate)
 
     args = p.parse_args(argv)
     i18n.set_language(args.lang)

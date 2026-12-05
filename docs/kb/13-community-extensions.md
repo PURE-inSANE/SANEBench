@@ -1,6 +1,7 @@
 # 13 – Community-Extensions und Feedback
 
-Stand: 2026-12-05 · Status: **konzipiert** (Roadmap Paket 11/12)
+Stand: 2026-12-05 · Status: **Kern umgesetzt (Paket 11): Format, Loader, `ext`-Befehle;
+Registry/Feedback offen**
 
 Nutzer reichen eigene Tests ein, andere laden und bewerten sie. Daraus können populäre
 Community-Tests entstehen – **ohne** die Vergleichbarkeit der Core-Suite zu zerstören.
@@ -121,3 +122,40 @@ Objektiv:   difficulty   > 0,95    (alle Modelle bestehen)
 
 Reihenfolge: nach Paket 6 (Publish/Leaderboard), weil Einreichung und Ratings dieselbe
 Infrastruktur nutzen.
+
+## 9. Umgesetzt (Paket 11)
+
+Datei `sanebench/extensions.py`; Core-Suite bleibt unverändert. Eine Extension ist ein
+Verzeichnis unter `extensions/<autor>/<name>/` mit `manifest.yaml`, `items/*.yaml`,
+`README.md` und `LICENSE`.
+
+Pflichtfelder (in Python validiert, kein `jsonschema`):
+
+| Feld | Regel |
+|---|---|
+| `id` | `autor/name`, nur `[a-z0-9._-]` |
+| `version` | SemVer grob `x.y.z` |
+| `suite_range` | String, nur Syntaxprüfung (`>=1.4,<2.0`) |
+| `license` | nicht leer |
+| `author` | Mapping mit `name` |
+| `items` | 1–20 relative `.yaml`/`.yml`-Pfade |
+| `safety` | optional `{exec: bool, network: bool}`, Default `false` |
+
+Regeln:
+
+- Item-IDs werden zu `<autor>.<name>.<item-id>`, Kategorie zu `<autor>/<name>` –
+  im Report getrennt sichtbar, **kein** Einfluss auf den Core-Score.
+- `exec`-Items laufen nur mit `safety.exec: true` **und** `--allow-untrusted`;
+  sonst erscheinen sie als `skipped` mit Grund.
+- Kein Netzwerk, keine dynamischen Importe; Item-Pfade werden auf Path-Traversal
+  geprüft. Fehlerhafte Extensions brechen den Lauf nicht ab (`skipped`).
+
+```powershell
+sanebench ext list --root extensions
+sanebench ext validate extensions/example/purebasic-hello
+sanebench run --extensions example/purebasic-hello --allow-untrusted
+```
+
+Beispiel: `extensions/example/purebasic-hello/` (Hallo-Konsole, `exec_compile` +
+`exec_stdout`). Offen: Registry/Index, Install/Submit, Feedback und 2-von-2-Regel
+(Abschnitte 2, 5–7).

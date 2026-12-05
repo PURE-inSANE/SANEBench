@@ -87,7 +87,8 @@ def build_prompt(test: dict) -> str:
 
 
 def collect_tests(categories: list[str] | None, limit: int | None,
-                  test_ids: list[str] | None = None) -> list[tuple[str, dict]]:
+                  test_ids: list[str] | None = None,
+                  extensions: list[dict] | None = None) -> list[tuple[str, dict]]:
     cats = categories or config.all_categories()
     wanted = {t.lower() for t in (test_ids or [])}
     out: list[tuple[str, dict]] = []
@@ -104,6 +105,10 @@ def collect_tests(categories: list[str] | None, limit: int | None,
         for test in tests:
             if suite_tools and "tools" not in test:
                 test = {**test, "tools": suite_tools}
+            out.append((cat, test))
+    for ext in extensions or []:
+        cat = str(ext.get("id", ""))
+        for test in ext.get("tests") or []:
             out.append((cat, test))
     return out
 
@@ -378,7 +383,8 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         max_tokens_override: int | None = None, test_ids: list[str] | None = None,
         repeats: int = 1, progress=print, system_watt: float | None = None,
         price_kwh: float | None = None, measure_energy: bool = False,
-        canary: int = 0, canary_repeats: int = 2) -> TestRun:
+        canary: int = 0, canary_repeats: int = 2,
+        extensions: list[dict] | None = None) -> TestRun:
     studio = Studio()
     try:
         status = studio.status()
@@ -427,7 +433,16 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
     run_handle.event("run_start", model=model, suite_hash=suite_hash,
                      config_fp=config_fp, hardware_fp=hardware_fp, repeats=max(1, repeats))
 
-    tests = collect_tests(categories, limit, test_ids)
+    tests = collect_tests(categories, limit, test_ids, extensions)
+    if extensions:
+        # Extensions sind nicht Teil des Core-Scores; Versionen werden im
+        # Manifest des Laufs festgehalten.
+        run_obj.meta["extensions"] = [
+            {"id": e.get("id"), "version": e.get("version"),
+             "items": len(e.get("tests") or []),
+             "license": e.get("license")}
+            for e in extensions
+        ]
     progress(f"{len(tests)} Tests × {max(1, repeats)} Versuch(e) für {model} -> {run_obj.dir}")
 
     sampler = energy.PowerSampler() if measure_energy else None
@@ -546,7 +561,8 @@ def save(run_obj: TestRun) -> Path:
         "category": r["category"],
         "id": r["id"],
         "version": r["version"],
-        "file_hash": run_obj.meta.get("item_hashes", {}).get(config.SUITE_FILES[r["category"]], ""),
+        "file_hash": run_obj.meta.get("item_hashes", {}).get(
+            config.SUITE_FILES.get(r["category"], ""), ""),
     } for r in run_obj.results]
     store.record_items(run_obj.meta.get("suite_hash", ""), items)
 

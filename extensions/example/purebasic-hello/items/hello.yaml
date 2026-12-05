@@ -1,0 +1,15 @@
+tests:
+  - id: hello
+    weight: 1.0
+    prompt: |
+      Schreibe ein vollständiges PureBasic-Konsolenprogramm, das "Hallo" ausgibt.
+      Nutze OpenConsole() vor der Ausgabe und kein Input()/WaitWindowEvent().
+      Nur Code in einem ```purebasic-Block, keine Erklärung.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
+    params: {temperature: 0, max_tokens: 800, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - exec_stdout:
+          regex: 'Hallo'

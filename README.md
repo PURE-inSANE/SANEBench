@@ -44,6 +44,11 @@ python -m venv .venv
 # Agenten-Anleitung für OpenCode, Claude Code, Codex (Text/JSON/Plan)
 .\.venv\Scripts\python.exe -m sanebench agent
 .\.venv\Scripts\python.exe -m sanebench agent --json
+
+# Community-Extensions: anzeigen, prüfen, ausführen
+.\.venv\Scripts\python.exe -m sanebench ext list
+.\.venv\Scripts\python.exe -m sanebench ext validate extensions/example/purebasic-hello
+.\.venv\Scripts\python.exe -m sanebench run --extensions example/purebasic-hello --allow-untrusted
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
@@ -75,6 +80,7 @@ docs/              API-Notizen, Methodik
 docs/kb/           Wissensdatenbank (Einstieg: docs/kb/README.md)
 docs/plan/         Ausbauplan (roadmap.md)
 results/           Messläufe (nicht versioniert)
+extensions/        Community-Extensions (Manifest + Items, getrennt vom Core-Score)
 ```
 
 Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes), `agent` (Anleitung für
@@ -88,7 +94,8 @@ ansprechen; Studio bleibt der Default:
 .\.venv\Scripts\python.exe -m sanebench --base-url http://127.0.0.1:8080 models
 ```
 
-Geplant: `sweep`, `image`, `ext` (Community-Extensions).
+Geplant: `sweep`, `image`. Community-Extensions (`ext`) sind als Kern umgesetzt
+(Format, Loader, `ext list/validate`, `run --extensions`); Registry/Feedback folgen.
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 
 Übergabe und Projektstatus: **[HandOver.md](HandOver.md)**

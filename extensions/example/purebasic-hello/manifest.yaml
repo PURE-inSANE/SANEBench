@@ -1,0 +1,12 @@
+id: example/purebasic-hello
+version: 0.1.0
+suite_range: ">=1.0,<2.0"
+license: MIT
+author:
+  name: SANEBench-Beispiele
+  url: https://github.com/PURE-inSANE/SANEBench
+items:
+  - items/hello.yaml
+safety:
+  exec: true
+  network: false

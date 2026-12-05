@@ -9,6 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 SUITES_DIR = ROOT / "suites"
 RESULTS_DIR = ROOT / "results"
+EXTENSIONS_DIR = ROOT / "extensions"
 PROFILES_FILE = ROOT / "profiles.yaml"
 
 STUDIO_URL = (os.environ.get("SANEBENCH_BASE_URL")
