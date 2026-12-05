@@ -182,3 +182,25 @@ tests:
       - exec_run: {exit_code: 0}
       - exec_artifact: {name: out.png}
       - regex: '(?i)UsePNGImageEncoder|#PB_ImagePlugin_PNG'
+
+  - id: pb-visual-circle-spec
+    weight: 1.0
+    prompt: |
+      Schreibe ein PureBasic-Programm, das ohne Fenster ein PNG 128x128 erzeugt:
+      weisser Hintergrund, roter Kreis mit Radius 40 im Zentrum.
+      Speichere es als "out.png", aktiviere den PNG-Encoder. Nur Code.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
+    params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - exec_run: {exit_code: 0}
+      - image_spec:
+          file: out.png
+          canvas: [128, 128]
+          background: "#ffffff"
+          probes: [[64, 64, "#ff0000"]]
+          shapes:
+            - {type: circle, center: [64, 64], r: 40, fill: "#ff0000"}
+      - regex: '(?i)UsePNGImageEncoder|#PB_ImagePlugin_PNG'

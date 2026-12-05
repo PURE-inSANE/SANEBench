@@ -339,6 +339,37 @@ def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = Non
         if not found:
             return bad(f"Artefakt '{want}' fehlt (erzeugt: {sorted((ex.artifacts or {})) or 'nichts'})")
         return ok(f"{want} {found[:12]}")
+    if name == "image_spec":
+        ex = (ctx or {}).get("exec")
+        if not ex:
+            return skip("kein Exec-Kontext")
+        if not ex.available:
+            return skip(ex.error or "Runtime fehlt")
+        try:
+            import io
+
+            from PIL import Image
+
+            from .visual import check_spec
+        except ImportError:
+            return skip("Pillow fehlt")
+        arg = arg or {}
+        filename = arg.get("file", "out.png") if isinstance(arg, dict) else str(arg)
+        files = getattr(ex, "artifact_files", None) or {}
+        data = files.get(filename)
+        if data is None:
+            return bad(f"Artefakt '{filename}' fehlt (erzeugt: "
+                       f"{sorted(files) or sorted(ex.artifacts or {}) or 'nichts'})")
+        try:
+            with Image.open(io.BytesIO(data)) as img:
+                img.load()
+                width, height = img.size
+                errors = check_spec(img, arg)
+        except Exception as exc:  # defekte/keine Bilddatei
+            return bad(f"Bild '{filename}' nicht lesbar: {exc}")
+        if errors:
+            return bad("; ".join(errors[:6]))
+        return ok(f"{filename} {width}x{height}, {len(data)} B")
     if name == "metrics":
         return {"check": "metrics", "passed": True, "skipped": False,
                 "detail": f"{result.tok_per_s:.1f} tok/s, "

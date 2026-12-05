@@ -39,8 +39,10 @@ class ExecResult:
     duration_s: float = 0.0
     error: str | None = None
     artifacts: dict[str, str] = None  # name -> sha256
+    artifact_files: dict[str, bytes] = None  # name -> Rohbytes (nur bis 8 MB je Datei)
 
     def to_dict(self) -> dict:
+        # Bewusst ohne Bytes: Hashes und Größen reichen für Manifest/Report.
         return {
             "runtime": self.runtime,
             "available": self.available,
@@ -52,6 +54,7 @@ class ExecResult:
             "duration_s": round(self.duration_s, 2),
             "error": self.error,
             "artifacts": self.artifacts or {},
+            "artifact_sizes": {name: len(data) for name, data in (self.artifact_files or {}).items()},
         }
 
 
@@ -76,9 +79,11 @@ def runtime_available(runtime: str) -> bool:
 ARTIFACT_SUFFIXES = {".png", ".bmp", ".jpg", ".json", ".txt", ".csv"}
 
 
-def _collect_artifacts(td: str) -> dict[str, str]:
-    """Sammelt erzeugte Dateien (Bilder/Logs) mit Hash, bevor das Temp-Verzeichnis verschwindet."""
-    out: dict[str, str] = {}
+def _collect_artifacts(td: str) -> tuple[dict[str, str], dict[str, bytes]]:
+    """Sammelt erzeugte Dateien (Bilder/Logs) mit Hash und Bytes, bevor das Temp-Verzeichnis
+    verschwindet. Bytes bleiben im Speicher (max. 8 MB je Datei) für Prüfungen wie image_spec."""
+    hashes: dict[str, str] = {}
+    files: dict[str, bytes] = {}
     root = Path(td)
     for path in root.rglob("*"):
         if path.is_file() and path.suffix.lower() in ARTIFACT_SUFFIXES:
@@ -90,8 +95,9 @@ def _collect_artifacts(td: str) -> dict[str, str]:
                 continue
             if len(data) > 8 * 1024 * 1024:
                 continue
-            out[path.name] = hashlib.sha256(data).hexdigest()
-    return out
+            hashes[path.name] = hashlib.sha256(data).hexdigest()
+            files[path.name] = data
+    return hashes, files
 
 
 def execute(code: str, runtime: str, timeout_s: int = 120, args: list[str] | None = None) -> ExecResult:
@@ -144,9 +150,10 @@ def _run_purebasic(code: str, timeout_s: int, args: list[str]) -> ExecResult:
         except subprocess.TimeoutExpired:
             return ExecResult(runtime="purebasic", compiled=True, compile_output=out,
                               error="Programm-Timeout")
+        hashes, files = _collect_artifacts(td)
         return ExecResult(runtime="purebasic", compiled=True, compile_output=out,
                           exit_code=rp.returncode, stdout=_clip(rp.stdout), stderr=_clip(rp.stderr),
-                          artifacts=_collect_artifacts(td))
+                          artifacts=hashes, artifact_files=files)
 
 
 def _run_script(code: str, prefix: list[str], suffix: str, timeout_s: int,
@@ -161,6 +168,7 @@ def _run_script(code: str, prefix: list[str], suffix: str, timeout_s: int,
         except subprocess.TimeoutExpired:
             return ExecResult(runtime=prefix[0], compiled=None, error="Programm-Timeout")
         runtime = "python" if "python" in prefix[0].lower() else "node"
+        hashes, files = _collect_artifacts(td)
         return ExecResult(runtime=runtime, compiled=None, exit_code=rp.returncode,
                           stdout=_clip(rp.stdout), stderr=_clip(rp.stderr),
-                          artifacts=_collect_artifacts(td))
+                          artifacts=hashes, artifact_files=files)

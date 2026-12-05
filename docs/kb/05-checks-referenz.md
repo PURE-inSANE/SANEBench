@@ -44,6 +44,12 @@ tests:
 | `tool_call` | `{name, required_args, args}` | Tool-Call mit Name/Argumenten |
 | `no_tool_call` | `true` | kein Tool-Call |
 | `purebasic_compile` | `true` | Code kompiliert mit `pbcompiler` (sonst `skipped`) |
+| `exec_compile` | `true` | Exec-Kontext: Code kompiliert (sonst `skipped`) |
+| `exec_run` | `{exit_code: 0}` | Exec-Kontext: Prozess endet mit erwartetem Code |
+| `exec_stdout` | Regex | Muster in der Konsolenausgabe |
+| `exec_stderr_empty` | `true` | stderr ist leer |
+| `exec_artifact` | `{name}` | Artefakt wurde erzeugt (Hash vorhanden) |
+| `image_spec` | Spec-Dict inkl. `file` | PNG-Artefakt erfüllt Canvas/Hintergrund/Proben/Formen; Pillow fehlt → `skipped` |
 | `metrics` | `true` | immer „bestanden", liefert nur Messwerte ins Detail |
 
 ## Unterstütztes JSON-Schema (Teilmenge)
@@ -67,7 +73,7 @@ Schema-Bibliothek als Abhängigkeit.
 |---|---|
 | `exit0` | Prozess endet mit Code 0 innerhalb des Timeouts |
 | `stdout` | Regex/Substring in der Konsolenausgabe |
-| `image_spec` | Render-Artefakt erfüllt `spec.json` (Probes, Bounding-Box, Flächenanteil) |
+| `image_spec` | Render-Artefakt erfüllt die Spec (Canvas, Hintergrund, Proben, Flächenanteil) |
 | `image_ssim` | SSIM ≥ Schwelle gegen das versionierte Goldbild |
 | `vlm_rubric` | VLM beantwortet Rubric-Fragen zum Artefakt (nur als Zusatzurteil) |
 

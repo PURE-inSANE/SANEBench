@@ -30,6 +30,26 @@ SaveImage(0, "out.png", #PB_ImagePlugin_PNG)
 - Feste Bildgröße (z. B. 512×512), feste Koordinaten, exakte Füllfarben, `Smooth` aus.
 - Läuft auch ohne interaktive Session (headless-fähig).
 
+### 2.1 Umgesetzt: `image_spec` (Pillow)
+
+Der Check `image_spec` prüft das erzeugte PNG direkt gegen die Spec – ohne Goldbild. Die Bytes
+kommen aus `ExecResult.artifact_files` (max. 8 MB je Datei, nur im Speicher; `to_dict()` schreibt
+nur Hashes und Größen). Fehlt Pillow, ist der Check `skipped("Pillow fehlt")`; fehlt die Datei,
+`fail` mit dem Hinweis, welche Artefakte erzeugt wurden.
+
+| Feld | Bedeutung | Toleranz |
+|---|---|---|
+| `canvas: [w,h]` | exakte Bildgröße | keine |
+| `background: "#rrggbb"` | Farbe an allen vier Ecken | `tolerance` (Default 25 je Kanal) |
+| `probes: [[x,y,"#rrggbb", tol?]]` | Farbe an Koordinaten | 4. Wert, sonst `tolerance`, sonst 25 |
+| `shapes: [{type: circle\|rect, …}]` | Flächenabdeckung | `fill`-Farbe mit `tolerance` (Default 25) |
+
+- `circle`: `center: [cx,cy]` + `r` (oder `x,y,w,h` als Bounding-Box); `rect`: `x,y,w,h`.
+- Abdeckung: mindestens **60 %** der erwarteten Formfläche müssen die `fill`-Farbe tragen.
+- Meldungen nennen Koordinate/Form, Ist-Farbe als `#rrggbb`, Soll-Farbe und Toleranz.
+- Bewusst grob: Antialiasing, Rundung und kleine Verschiebungen fallen unter die Toleranz; harte
+  Fehler (falsche Größe, falsche Farbe, fehlende Form) werden zuverlässig erkannt.
+
 ## 3. 3D (Ogre-Bordmittel)
 
 `OpenWindowedScreen`/`OpenScreen` → Szene aufbauen → `RenderWorld()` → Screenshot
