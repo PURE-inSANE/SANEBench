@@ -165,3 +165,20 @@ tests:
       - exec_compile: true
       - exec_run: {exit_code: 0}
       - regex: '(?i)Procedure\s+SortArrayInts'
+
+  # --- 2D (offscreen, kein Fenster, kein Desktop noetig) --------------------
+  - id: pb-visual-circle
+    weight: 1.0
+    prompt: |
+      Schreibe ein PureBasic-Programm, das ohne Fenster ein Bild 128x128 erzeugt:
+      weisser Hintergrund, roter Kreis mit Radius 40 im Zentrum.
+      Speichere es als "out.png" (PNG-Encoder aktivieren). Nur Code.
+    exec:
+      runtime: purebasic
+      timeout_s: 60
+    params: {temperature: 0, max_tokens: 1200, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - exec_run: {exit_code: 0}
+      - exec_artifact: {name: out.png}
+      - regex: '(?i)UsePNGImageEncoder|#PB_ImagePlugin_PNG'

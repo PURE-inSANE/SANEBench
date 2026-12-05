@@ -328,6 +328,17 @@ def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = Non
         if not ex:
             return skip("kein Exec-Kontext")
         return ok() if not (ex.stderr or "").strip() else bad(f"stderr: {ex.stderr[:200]}")
+    if name == "exec_artifact":
+        ex = (ctx or {}).get("exec")
+        if not ex:
+            return skip("kein Exec-Kontext")
+        if not ex.available:
+            return skip(ex.error or "Runtime fehlt")
+        want = arg.get("name") if isinstance(arg, dict) else str(arg)
+        found = (ex.artifacts or {}).get(want)
+        if not found:
+            return bad(f"Artefakt '{want}' fehlt (erzeugt: {sorted((ex.artifacts or {})) or 'nichts'})")
+        return ok(f"{want} {found[:12]}")
     if name == "metrics":
         return {"check": "metrics", "passed": True, "skipped": False,
                 "detail": f"{result.tok_per_s:.1f} tok/s, "

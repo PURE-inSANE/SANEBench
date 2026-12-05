@@ -17,6 +17,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import base64
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +38,7 @@ class ExecResult:
     stderr: str = ""
     duration_s: float = 0.0
     error: str | None = None
+    artifacts: dict[str, str] = None  # name -> sha256
 
     def to_dict(self) -> dict:
         return {
@@ -48,6 +51,7 @@ class ExecResult:
             "stderr": self.stderr[:MAX_OUTPUT],
             "duration_s": round(self.duration_s, 2),
             "error": self.error,
+            "artifacts": self.artifacts or {},
         }
 
 
@@ -67,6 +71,27 @@ def runtime_available(runtime: str) -> bool:
     if runtime == "node":
         return shutil.which("node") is not None
     return False
+
+
+ARTIFACT_SUFFIXES = {".png", ".bmp", ".jpg", ".json", ".txt", ".csv"}
+
+
+def _collect_artifacts(td: str) -> dict[str, str]:
+    """Sammelt erzeugte Dateien (Bilder/Logs) mit Hash, bevor das Temp-Verzeichnis verschwindet."""
+    out: dict[str, str] = {}
+    root = Path(td)
+    for path in root.rglob("*"):
+        if path.is_file() and path.suffix.lower() in ARTIFACT_SUFFIXES:
+            if path.name in {"check.pb", "check.py", "check.js"}:
+                continue
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            if len(data) > 8 * 1024 * 1024:
+                continue
+            out[path.name] = hashlib.sha256(data).hexdigest()
+    return out
 
 
 def execute(code: str, runtime: str, timeout_s: int = 120, args: list[str] | None = None) -> ExecResult:
@@ -120,7 +145,8 @@ def _run_purebasic(code: str, timeout_s: int, args: list[str]) -> ExecResult:
             return ExecResult(runtime="purebasic", compiled=True, compile_output=out,
                               error="Programm-Timeout")
         return ExecResult(runtime="purebasic", compiled=True, compile_output=out,
-                          exit_code=rp.returncode, stdout=_clip(rp.stdout), stderr=_clip(rp.stderr))
+                          exit_code=rp.returncode, stdout=_clip(rp.stdout), stderr=_clip(rp.stderr),
+                          artifacts=_collect_artifacts(td))
 
 
 def _run_script(code: str, prefix: list[str], suffix: str, timeout_s: int,
@@ -136,4 +162,5 @@ def _run_script(code: str, prefix: list[str], suffix: str, timeout_s: int,
             return ExecResult(runtime=prefix[0], compiled=None, error="Programm-Timeout")
         runtime = "python" if "python" in prefix[0].lower() else "node"
         return ExecResult(runtime=runtime, compiled=None, exit_code=rp.returncode,
-                          stdout=_clip(rp.stdout), stderr=_clip(rp.stderr))
+                          stdout=_clip(rp.stdout), stderr=_clip(rp.stderr),
+                          artifacts=_collect_artifacts(td))
