@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, hashes, store
+from . import config, energy, hashes, store
 from . import exec as execmod
 from .checks import run_checks
 from .stats import pass_flags, weighted_mean, wilson_interval
@@ -322,7 +322,8 @@ def aggregate(results: list[dict]) -> dict:
 
 def run(model: str, categories: list[str] | None = None, limit: int | None = None,
         max_tokens_override: int | None = None, test_ids: list[str] | None = None,
-        repeats: int = 1, progress=print) -> TestRun:
+        repeats: int = 1, progress=print, system_watt: float | None = None,
+        price_kwh: float | None = None, measure_energy: bool = False) -> TestRun:
     studio = Studio()
     try:
         status = studio.status()
@@ -374,20 +375,38 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
     tests = collect_tests(categories, limit, test_ids)
     progress(f"{len(tests)} Tests × {max(1, repeats)} Versuch(e) für {model} -> {run_obj.dir}")
 
-    for i, (cat, test) in enumerate(tests, 1):
-        test["_model_info"] = model_info
-        try:
-            ensure_model(studio, model, model_info)
-        except StudioError as exc:
-            progress(f"[{i}/{len(tests)}] WARNUNG: {exc}")
-        if max_tokens_override:
-            test.setdefault("params", {})["max_tokens"] = max_tokens_override
-        res = run_test(studio, model, test, cat, max(1, repeats), log=run_handle.event)
-        run_obj.results.append(res)
-        mark = "OK " if res["pass_k"] >= 0.999 else ("P1" if res["score"] and res["score"] > 0 else "ERR")
-        tok = res["attempts"][-1]["response"].get("tok_per_s", 0)
-        progress(f"[{i}/{len(tests)}] {mark} {cat}/{res['id']} "
-                 f"pass@1={res['score']} pass^k={res['pass_k']} {tok:.1f} tok/s")
+    sampler = energy.PowerSampler() if measure_energy else None
+    if sampler is not None:
+        sampler.start()
+    try:
+        for i, (cat, test) in enumerate(tests, 1):
+            test["_model_info"] = model_info
+            try:
+                ensure_model(studio, model, model_info)
+            except StudioError as exc:
+                progress(f"[{i}/{len(tests)}] WARNUNG: {exc}")
+            if max_tokens_override:
+                test.setdefault("params", {})["max_tokens"] = max_tokens_override
+            res = run_test(studio, model, test, cat, max(1, repeats), log=run_handle.event)
+            run_obj.results.append(res)
+            mark = "OK " if res["pass_k"] >= 0.999 else ("P1" if res["score"] and res["score"] > 0 else "ERR")
+            tok = res["attempts"][-1]["response"].get("tok_per_s", 0)
+            progress(f"[{i}/{len(tests)}] {mark} {cat}/{res['id']} "
+                     f"pass@1={res['score']} pass^k={res['pass_k']} {tok:.1f} tok/s")
+    finally:
+        sam = sampler.stop() if sampler is not None else None
+
+    if sam is not None and sam.get("available"):
+        tokens = sum(
+            int((a.get("response") or {}).get("usage", {}).get("completion_tokens") or 0)
+            for r in run_obj.results for a in r["attempts"]
+        )
+        run_obj.meta["energy"] = energy.summarize(
+            sam["samples"],
+            system_watt=system_watt,
+            price_per_kwh=price_kwh,
+            tokens=tokens,
+        )
 
     run_handle.event("run_end", tests=len(run_obj.results))
     return run_obj

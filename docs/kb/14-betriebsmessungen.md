@@ -1,6 +1,6 @@
 # 14 – Betriebsmessungen: Energie, Determinismus, Parität
 
-Stand: 2026-12-05 · Status: **konzipiert** (Roadmap Pakete 13–15)
+Stand: 2026-12-05 · Status: **Energie umgesetzt (Paket 13)**, Determinismus/Parität konzipiert (Pakete 14–15)
 
 ## 1. Energie und Kosten
 

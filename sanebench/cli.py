@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -59,6 +60,16 @@ def cmd_load(args) -> int:
     return 0
 
 
+def _env_float(name: str) -> float | None:
+    value = os.environ.get(name)
+    if not value:
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
 def cmd_run(args) -> int:
     cats = args.categories
     limit = args.limit
@@ -70,6 +81,9 @@ def cmd_run(args) -> int:
         cats = prof["categories"]
         limit = limit or prof["limit_per_suite"]
 
+    system_watt = args.system_watt if args.system_watt is not None else _env_float("SANEBENCH_SYSTEM_WATT")
+    price_kwh = args.price_kwh if args.price_kwh is not None else _env_float("SANEBENCH_PRICE_KWH")
+
     run_obj = runner.run(
         model=args.model or "active",
         categories=cats,
@@ -77,6 +91,9 @@ def cmd_run(args) -> int:
         max_tokens_override=args.max_tokens,
         test_ids=args.test,
         repeats=args.repeat,
+        system_watt=system_watt,
+        price_kwh=price_kwh,
+        measure_energy=args.energy,
     )
     out = runner.save(run_obj)
     md_path, html_path = report.write_reports(run_obj.run_id)
@@ -292,6 +309,12 @@ def main(argv=None) -> int:
     sp.add_argument("--test", help="Kommagetrennte Test-IDs (Filter innerhalb der Kategorien)")
     sp.add_argument("--repeat", type=int, default=1, help="Versuche je Test für pass^k (Default 1)")
     sp.add_argument("--max-tokens", type=int, help="max_tokens für alle Tests überschreiben")
+    sp.add_argument("--system-watt", type=float,
+                    help="Verbrauch des restlichen Systems in W (Wandmessgerät; Env: SANEBENCH_SYSTEM_WATT)")
+    sp.add_argument("--price-kwh", type=float,
+                    help="Strompreis in €/kWh (Env: SANEBENCH_PRICE_KWH)")
+    sp.add_argument("--energy", action=argparse.BooleanOptionalAction, default=True,
+                    help="Energiemessung über nvidia-smi (Default: an)")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("autotune", help="Beste Ladekonfiguration messen (gecacht)")

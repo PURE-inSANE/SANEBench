@@ -506,7 +506,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 10 | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |
 | 11 | Community-Extensions | Format/Loader, `ext`-Befehle, Temp-Jail, Warnhinweise (**nach 6**) | 2 |
 | 12 | Extension-Feedback | nützlich/nutzlos/defekt/unfair, 2-von-2-Regel, Ranking (**nach 11**) | 1 |
-| 13 | Energie & Kosten | GPU-Leistung, Systemverbrauch, Wh/1k, €/1M, Cloud-Delta | 1 |
+| 13 OK | Energie & Kosten | GPU-Leistung, Systemverbrauch, Wh/1k, €/1M, Cloud-Delta | 1 |
 | 14 | Determinismus-Canary | Doppelläufe, `nondeterministic`-Flag, Stufen-Steuerung | 0,5 |
 | 15 | Backend-Parität | Backend-Adapter, `--parity`, Differenztabelle; Harness-Vergleich (soft) | 2 |
 | 16 | Lokalisierung | `locales/`, `--lang`, EN-Docs, GUI-Umschalter | 1–2 |

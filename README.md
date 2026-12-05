@@ -23,6 +23,9 @@ python -m venv .venv
 # Komplette Suite
 .\.venv\Scripts\python.exe -m sanebench run --profile full
 
+# Energie messen (GPU automatisch, System aus Wandmessgerät, Strompreis)
+.\.venv\Scripts\python.exe -m sanebench run --profile quick --system-watt 280 --price-kwh 0.32
+
 # Nur bestimmte Kategorien
 .\.venv\Scripts\python.exe -m sanebench run --categories coding,instruction-format
 

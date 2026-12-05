@@ -60,6 +60,28 @@ def build_markdown(summary: dict) -> str:
             f"| {name} | {cat['tests']} | {_fmt_pct(cat.get('pass1'))} | {_fmt_pct(cat.get('pass_k'))} | "
             f"{_fmt_pct(c[0])} – {_fmt_pct(c[1])} | {cat['skipped_checks']} |")
     lines.append("")
+    en = meta.get("energy") or {}
+    lines.append("## Energie")
+    lines.append("")
+    if en.get("available"):
+        def _num(value, unit=""):
+            return "–" if value is None else f"{value} {unit}".strip()
+
+        lines.append("| Kennzahl | Wert |")
+        lines.append("|---|---:|")
+        lines.append(f"| GPU-Leistung (Ø) | {_num(en.get('mean_gpu_w'), 'W')} |")
+        lines.append(f"| System (Rest) | {_num(en.get('system_watt'), 'W')} |")
+        lines.append(f"| Idle-Baseline | {_num(en.get('idle_watt'), 'W')} |")
+        lines.append(f"| netto | {_num(en.get('net_w'), 'W')} |")
+        lines.append(f"| Wh / 1k Tokens | {_num(en.get('wh_per_1k_tokens'))} |")
+        if en.get("eur_per_1m_tokens") is not None:
+            lines.append(f"| € / 1M Tokens | {_num(en.get('eur_per_1m_tokens'))} |")
+        lines.append("")
+        lines.append(f"_{en.get('samples_count', 0)} Proben über {_num(en.get('seconds'), 's')}, "
+                     f"{en.get('tokens', 0)} Completion-Tokens._")
+    else:
+        lines.append("nicht gemessen")
+    lines.append("")
     lines.append("## Einzelergebnisse")
     lines.append("")
     lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Checks |")
@@ -144,7 +166,8 @@ const cls = v => v === null || v === undefined ? 'p-skip' : v >= 0.999 ? 'p-ok' 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const inf = (DATA.meta.inference || {});
-document.getElementById('cards').innerHTML = [
+const en = (DATA.meta.energy || {});
+const cards = [
   ['Gesamtwertung', pct(DATA.aggregate.overall)],
   ['pass^k', pct(DATA.aggregate.pass_k)],
   ['95 %-CI', (DATA.aggregate.ci || [0,0]).map(pct).join(' – ')],
@@ -153,7 +176,16 @@ document.getElementById('cards').innerHTML = [
   ['Kontext', (inf.context_length || 0).toLocaleString('de-DE')],
   ['tok/s (Ø)', (DATA.results.reduce((a,r)=>a+(r.tok_per_s||0),0) / Math.max(1, DATA.results.length)).toFixed(1)],
   ['Offload', `${inf.gpu_memory_mode || '?'} · MoE ${inf.n_cpu_moe ?? '?'}`],
-].map(([l, v]) => `<div class="card"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
+];
+if (en.available) {
+  cards.push(['Energie netto', `${en.net_w ?? '–'} W`]);
+  if (en.wh_per_1k_tokens !== null && en.wh_per_1k_tokens !== undefined)
+    cards.push(['Wh / 1k Tokens', Number(en.wh_per_1k_tokens).toFixed(2)]);
+  if (en.eur_per_1m_tokens !== null && en.eur_per_1m_tokens !== undefined)
+    cards.push(['€ / 1M Tokens', Number(en.eur_per_1m_tokens).toFixed(2)]);
+}
+document.getElementById('cards').innerHTML = cards
+  .map(([l, v]) => `<div class="card"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
 
 document.getElementById('cats').innerHTML = Object.entries(DATA.aggregate.categories || {})
   .sort(([a],[b]) => a.localeCompare(b))
