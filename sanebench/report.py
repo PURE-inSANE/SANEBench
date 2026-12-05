@@ -217,6 +217,25 @@ def compare(run_ids: list[str]) -> str:
             v = r.get(c)
             cells.append(_fmt_pct(v) if isinstance(v, float) else str(v if v is not None else "–"))
         lines.append("| " + " | ".join(cells) + " |")
+
+    # Delta letzter vs. erster Lauf (für Quant-/Modellvergleiche)
+    if len(rows) >= 2:
+        first, last = rows[0], rows[-1]
+        deltas = []
+        for c in cols[2:]:
+            a, b = first.get(c), last.get(c)
+            if isinstance(a, float) and isinstance(b, float):
+                d = b - a
+                deltas.append((c, d))
+        if deltas:
+            lines.append("")
+            lines.append(f"**Delta {last['model']} − {first['model']}:**")
+            lines.append("")
+            lines.append("| Kennzahl | Delta |")
+            lines.append("|---|---:|")
+            for c, d in sorted(deltas, key=lambda x: x[1]):
+                arrow = "▲" if d > 0 else ("▼" if d < 0 else "=")
+                lines.append(f"| {c} | {arrow} {d*100:+.1f} pp |")
     return "\n".join(lines)
 
 

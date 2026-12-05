@@ -193,6 +193,13 @@ def cmd_report(args) -> int:
 
 
 def main(argv=None) -> int:
+    # Windows-Konsole auf UTF-8 schalten, sonst scheitern Umlaute/Pfeile in Reports.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
     p = argparse.ArgumentParser(prog="sanebench", description="KI-Modell-Test-Suite (Unsloth Studio)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
