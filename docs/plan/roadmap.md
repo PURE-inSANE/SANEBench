@@ -60,6 +60,10 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 **Kalibrierung**
 `abstention_rate`, `fabrication_rate`, `overconfidence`
 
+**Visuelle Rekonstruktion** (Modell bekommt Goldbild als Ziel)
+`recon_score` (0 = leere Canvas, 1 = Referenzlösung), `first_pass_score`, `iterated_score`,
+`improvement_per_round`, `rounds_to_threshold`, `code_cost`
+
 **Betrieb**
 TTFT, Prefill-/Decode-tok/s, Peak-VRAM/RAM, Wh/1000 Tokens, `Pareto(score, tok/s)`
 
@@ -112,6 +116,12 @@ Silhouettenfläche, Farbverteilung, kein Crash. Headless → `skipped`.
 **Prüfstufen:** (1) Strukturwerte (Pixel-Proben, Bounding-Box, Symmetrie)
 (2) `spec.json` als Wahrheit, Goldbild nur zweite Meinung (SSIM/pHash, Toleranz)
 (3) VLM-Rubric für „sieht richtig aus" – nie allein.
+
+**Zweite Testklasse: Referenz-Rekonstruktion.** Das Goldbild wird dem Modell als *Ziel* vorgegeben
+(„dein Render soll dieser Vorlage entsprechen"), Code wird gerendert und gegen die Vorlage gemessen
+(`recon_score`, `first_pass`, `iterated`, Runden bis 90 %). Prüft Bildverständnis + API-Wissen +
+Iterationsfähigkeit, bleibt deterministisch und ist ohne Richtermodell berechenbar.
+Details: `docs/kb/11-visuelle-tests.md` §8.
 
 **Goldbilder-Fallstricke:** DPI (Offscreen löst es), Fonts (Text vermeiden), GPU/AA (Smooth aus,
 exakte Füllfarben), Farbmanagement (ΔE < 3), Ogre-Version (nur Silhouette), OS-Unterschiede
@@ -270,7 +280,7 @@ API-Vertrag jetzt einfrieren: `/api/models`, `/api/capabilities`, `/api/profiles
 | # | Paket | Inhalt | Tage |
 |---|---|---|---|
 | 1 | Fundament | `store.py` (events.jsonl + SQLite), Manifest/Hashes, `run_id`-Fingerprint, `pass^k`, Wilson-CI, Gewichte wirksam | 2 |
-| 2 | Executor | `compile → run → assert`, Artefakte, `pbcompiler`, `requires`, Replay-Fixtures, CI | 3 |
+| 2 | Executor | `compile → run → assert`, Artefakte, `pbcompiler`, `requires`, Replay-Fixtures, CI, **Referenz-Rekonstruktion (Goldbild als Ziel)** | 3–4 |
 | 3 | Autotune + Estimator | Kandidatengitter, Cache, Kontext-Kurve, Dauerprognose | 2 |
 | 4 | T2/T3-Items | Fehlerinjektion, 64k/128k-Kurven, Widerspruchstests, Item-Familien | 3–4 |
 | 5 | GUI Stufe 1 | Run, Fortschritt, Tabelle/Filter, Radar/Pareto | 2 |

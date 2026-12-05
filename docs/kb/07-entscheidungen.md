@@ -91,3 +91,13 @@ Link-Quarantäne (`dangerous_link`). Verworfen: automatisches Löschen oder Ausb
 **2026-12-05** · 2D/3D-Tests prüfen gegen `spec.json` (Probes, Bounding-Box, Flächenanteil) und
 nutzen das Goldbild nur als zweite Meinung (SSIM). Begründung: DPI, Fonts, AA, Ogre-Version und OS
 machen Pixelgleichheit unhaltbar. Text in visuellen Tests wird vermieden.
+
+## ADR-017: Goldbild zusätzlich als Eingabe (Referenz-Rekonstruktion)
+**2026-12-05** · Vision-fähige Modelle bekommen das Goldbild als *Ziel* vorgegeben und müssen Code
+schreiben, dessen Render ihm entspricht. Getrennt bewertet: `first_pass_score` (Ein-Schuss) und
+`iterated_score` (mit 1–2 Feedbackrunden inkl. eigener Render + Diff), dazu `improvement_per_round`
+als Agentik-Signal. Anti-Cheat: statischer Code-Check gegen `LoadImage`/`ReadFile`/Blobs/Netzwerk,
+damit das Bild nicht „abgemalt" wird. Zwei Varianten (`guided` mit API-Liste, `raw` ohne), um
+Bildverständnis von API-Raten zu trennen. Verworfen: nur Freitext-Beschreibung als Aufgabe
+(verschenkt die Vision-Fähigkeit) und reine SSIM-Notengebung ohne Kalibrierung
+(leere Canvas = 0, Referenzlösung = 1 als Anker).

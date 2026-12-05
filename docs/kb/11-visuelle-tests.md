@@ -93,3 +93,64 @@ abgenommen** und versioniert. Änderung = neue Item-Version und Teil des `suite_
 - Kontext zu klein für das Item (siehe Autotune-Kontextempfehlung)
 
 `skipped` zählt nie in den Score, wird aber im Report mit Grund ausgewiesen.
+
+## 8. Referenzgetriebene Rekonstruktion („mach es wie die Vorlage")
+
+Zweite Testklasse neben „beschreibe es in Worten": Das Goldbild wird **als Eingabe** an ein
+vision-fähiges Modell gegeben, Ziel ist Code, dessen Render möglichst genau dieser Vorlage
+entspricht. Das prüft drei Dinge gleichzeitig: Bildverständnis, API-Wissen und Iterationsfähigkeit.
+
+### 8.1 Ablauf
+
+```
+Goldbild (+ Auftrag, Canvas-Größe, erlaubte API)
+   → Modell schreibt Code
+   → compile → offscreen rendern → PNG
+   → Vergleich gegen Goldbild (SSIM, ΔE, Regionen)
+   → optional: eigenes PNG + Diff zurück ans Modell, 1–2 Korrekturrunden
+```
+
+### 8.2 Kennzahlen
+
+| Kennzahl | Definition |
+|---|---|
+| `recon_score` | 0…1, kalibriert: leere Canvas = 0, Referenzlösung = 1 (SSIM + ΔE-Mittel) |
+| `first_pass_score` | nur der erste Versuch (ohne Feedback) |
+| `iterated_score` | nach n Feedbackrunden |
+| `improvement_per_round` | Zuwachs je Runde – direktes Agentik-Signal |
+| `rounds_to_threshold` | Runden bis `recon_score ≥ 0,9` (max. 3) |
+| `code_cost` | Tokens + LOC bis zur Zielerreichung |
+
+`first_pass` und `iterated` getrennt berichten – ein Modell, das erst nach drei Runden trifft, ist
+agentisch brauchbar, aber kein Ein-Schuss-Werkzeug.
+
+### 8.3 Kalibrierung und Fairness
+
+- **Komplexitätsstufen** als eigene Items: 1 Form → 3 Formen → Überlappung/Farbverlauf → Szene mit
+  Textur/3D-Perspektive.
+- **Zwei Varianten pro Aufgabe**: `guided` (Systemprompt nennt die verfügbaren VectorDrawing-Befehle)
+  und `raw` (nur Aufgabe). Getrennt auswerten – sonst misst man API-Raten statt Sehen.
+- **Vision muss auf GPU liegen** (`mmproj_fallback_reason` leer), sonst ist der Vergleich nicht
+  aussagekräftig; Manifest hält es fest, Leaderboard filtert danach.
+- **Canvas fix** (z. B. 512×512), `Smooth` aus, keine Zeit-/Zufallsabhängigkeit im Testcode.
+- Nur Modelle mit `is_vision: true`, sonst `skipped`.
+
+### 8.4 Anti-Cheat
+
+Der Test darf nicht durch Abmalen der Vorlage bestehen:
+
+- statischer Code-Check: keine `LoadImage`, `ReadFile`, `CatchImage`, kein Base64/Hex-Blob > 200 Zeichen
+- kein Netzwerkzugriff im Testcode (kein `OpenNetworkConnection`, `ReceiveHTTPFile`)
+- Render muss aus Zeichenbefehlen entstehen; Dateigröße des Codes als Plausibilitätsgrenze
+
+### 8.5 Warum das ein guter Test ist
+
+- **deterministisch** (Offscreen-Render, kein Sampling-Zufall im Vergleich)
+- **billig** (Sekunden pro Bewertung, kein Richtermodell nötig – SSIM/ΔE sind berechenbar)
+- **diskriminierend**: trennt Bildverständnis von Code-Können, weil beide Varianten (`guided`/`raw`)
+  und beide Metriken (`first_pass`/`iterated`) getrennt ausgewiesen werden
+- **skaliert**: dieselbe Mechanik für 2D und (mit Silhouettenvergleich) für 3D
+
+Das Goldbild bleibt dabei **nicht** die Wahrheit im Sinne der Suite: es wird aus der `spec.json`
+erzeugt, die weiterhin die prüfbare Grundlage ist. Für die Rekonstruktionsaufgabe ist es aber die
+Eingabe – und damit Teil des `suite_hash`.
