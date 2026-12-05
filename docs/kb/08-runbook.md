@@ -45,7 +45,7 @@ Ladezeit: 2–4 Minuten (33 GB, mmap).
 
 Laufzeit: `full` ca. 15–30 min; `--repeat 3` etwa dreifach (Long-Context-Prefill ist der Engpass).
 
-**Hinweis:** Studio kann Modelle zwischendurch entladen (UI-Aktion, Idle). Der Runner prüft vor
+**Hinweis:** Wird das Modell zwischendurch entladen (manuell im Studio, App-Neustart, Crash), prüft der Runner vor
 jedem Test und lädt mit den beim Start erfassten Parametern nach; bei „No model loaded" wird ein
 Versuch wiederholt.
 

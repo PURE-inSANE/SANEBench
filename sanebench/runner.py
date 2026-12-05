@@ -103,7 +103,7 @@ def collect_tests(categories: list[str] | None, limit: int | None,
 def ensure_model(studio: Studio, model: str, info: dict) -> None:
     """Stellt sicher, dass das Modell geladen ist.
 
-    Studio kann Modelle zwischendurch entladen (UI-Aktion, Idle-Reaper, Ruhezustand).
+    Das Modell kann zwischendurch entladen werden (manuell im UI, App-Neustart, Backend-Crash).
     Wir laden dann mit den beim Laufstart erfassten Parametern nach.
     """
     status = studio.status()
