@@ -352,6 +352,9 @@ def cmd_publish(args) -> int:
 def cmd_verify(args) -> int:
     from . import bundle
 
+    if not Path(args.bundle).exists():
+        print(t("verify.missing", bundle=args.bundle))
+        return 2
     ok, problems = bundle.verify_bundle(Path(args.bundle))
     if ok:
         print(t("verify.ok", bundle=args.bundle))
