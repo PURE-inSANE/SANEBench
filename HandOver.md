@@ -30,7 +30,7 @@ Stand 2026-12-05: **173 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 | 5 GUI Stufe 1 (Läufe, Filter, Drilldown) | fertig |
 | 6 Publish/Verify (Bundles, Checksums) | fertig (Leaderboard statisch) |
 | 8 GUI Stufe 2 (Setup, Autotune, Publish, API) | fertig |
-| 9 Agenten-Modus (AGENTS.md, Skill, agent, Review-Schema) | fertig |
+| 9 Agenten-Modus (AGENTS.md, Skill, agent, Review-Schema) | fertig; Agentic-Item (Orchestrator/Worker) umgesetzt |
 | 10 Soft-Judge (Rubric, Stichprobe, soft_score) | fertig |
 | 11 Extensions (Manifest, Loader, Registry, Install/Submit) | fertig (Registry statisch, Install/Submit) |
 | 12 Extension-Feedback (Votes, 2-von-2) | fertig |

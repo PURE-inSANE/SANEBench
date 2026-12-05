@@ -73,3 +73,30 @@ Aufgaben ohne Ground Truth. Für alles Prüfbare bleibt der harte Check zuständ
 | „mach das für mich" | Cloud-Agent liest `AGENTS.md` | beliebiger Harness (OpenCode, Claude Code, Codex) |
 
 Kein Weg kann Zahlen erzeugen, die nicht aus dem Core stammen.
+
+## 6. Agentic-Item (Orchestrator/Worker)
+
+Ein Item mit `agentic` prüft Agentik **im Runner**, ohne OpenCode, Netz oder Tools. Dasselbe
+Modell durchläuft drei Rollen, alle als normale Chat-Aufrufe über den Studio-Client:
+
+```
+Plan (JSON, 2–4 Subtasks)
+  → Worker 1..N (sequenziell, bisherige Ergebnisse als Kontext)
+    → Integration zu EINEM Programm
+      → optionale Reparaturrunde (max_rounds)
+        → normale Checks: compile / run / Bild
+```
+
+| Punkt | Regel |
+|---|---|
+| Plan | nur `{"subtasks": [{"id": "s1", "goal": "..."}]}`; Codeblock/Prosa wird toleriert |
+| Reparatur | genau ein Plan-Repair; bleibt der Plan ungültig: 1 Subtask = Gesamtaufgabe, `degraded: true` |
+| Budget | `max_subtasks` (Default 3) Worker, `max_rounds` (Default 2) Integrationsrunden, `max_tokens` je Aufruf |
+| Zähler | `calls`, `usage`, `tokens`, `rounds`, `degraded` je Versuch; Summe in `meta.agentic` |
+| Score | der integrierte Text ersetzt nur die Modellantwort; `agentic` selbst zählt **nicht** in Score/`overall` |
+| Fehler | pro Schritt gesammelt (`errors[]`), nie geworfen; Integration läuft mit den übrigen Beiträgen |
+| Grenzen | kein rekursiver Agent, keine Tool-Aufrufe, keine Datei-/Shell-/Netzaktion, nur Chat-Delegation |
+
+Beispiel: `voxel-pagoda-agentic` in `suites/visual_code.yaml` (Kategorie `visual`, Exec PureBasic)
+nutzt dieselbe Voxel-Pagode wie `voxel-pagoda-purebasic`. `run --categories visual --test
+voxel-pagoda-agentic` führt nur dieses Item aus.

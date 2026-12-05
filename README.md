@@ -41,6 +41,9 @@ python -m venv .venv
 # Visuelle Programmieraufgaben (2D/3D-Code, headless geprüft)
 .\.venv\Scripts\python.exe -m sanebench run --categories visual
 
+# Nur das Agentic-Item: Modell plant, delegeriert an Worker, integriert
+.\.venv\Scripts\python.exe -m sanebench run --categories visual --test voxel-pagoda-agentic
+
 # Determinismus-Canary: 3 Items zweimal bei temperature 0 wiederholen
 .\.venv\Scripts\python.exe -m sanebench run --profile quick --canary 3
 
@@ -188,3 +191,10 @@ werden Canvas, Hintergrund, Gesamt-`coverage` und `regions` (Himmel leer, Mitte/
 geprüft werden Struktur/Inline-Script, fehlende externe Ressourcen (`html_page`), die
 JavaScript-Syntax (`html_js_syntax`, via `node --check`) und weiche Strukturmerkmale
 (`voxel_structure`). HTML wird damit syntaktisch/strukturell, nicht pixelgenau bewertet.
+
+`voxel-pagoda-agentic` nutzt dieselbe Zielvorgabe als **Agentic-Item**: Dasselbe Modell arbeitet
+zuerst als Orchestrator (JSON-Plan mit 2–4 Teilaufgaben), dann als Worker je Teilaufgabe und
+zuletzt als Integrator. Der integrierte Text läuft anschließend durch dieselben Checks wie das
+Einzel-Item. Plan, Runden, Calls und Tokens stehen in `summary.json` unter `agentic`, fließen aber
+**nicht** in Score oder `overall` ein. Ohne gültigen Plan greift nach einem Reparaturversuch ein
+degradierter Fallback (eine Subtask = Gesamtaufgabe). Kein rekursiver Agent, keine Tools, kein Netz.

@@ -502,7 +502,7 @@ Harness-Vergleich nur für Agentik und als `soft` gekennzeichnet (`harness: open
 | 6 OK | Publish + Leaderboard | Bundle, Schema, CI, Pages, Trust/Reports | 3 |
 | 7 teilweise | Bild-Track | VLM-Rubric, SSIM, Betriebsmetriken (Implementierung fertig, echter Lauf braucht Diffusionsmodell) | 2–3 |
 | 8 OK | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
-| 9 OK | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**) | 2–3 |
+| 9 OK | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**); **Agentic-Item (Orchestrator/Worker) umgesetzt** | 2–3 |
 | 10 OK | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |
 | 11 OK | Community-Extensions | Format/Loader, Registry (`ext search/install/submit/verify-index`), ZIP-Sicherheit, Hash (**nach 6**) | 2 |
 | 12 OK | Extension-Feedback | nützlich/nutzlos/defekt/unfair, 2-von-2-Regel, Ranking (**nach 11**) | 1 |

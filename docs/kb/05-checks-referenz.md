@@ -24,6 +24,12 @@ tests:
 
 `max_tokens` und `temperature` haben Defaults (400 / 0.0).
 
+> **`agentic` ist kein Check.** Das Item-Feld `agentic: {max_subtasks, max_rounds}` erzeugt die
+> Modellantwort erst (Plan → Worker → Integration) und übergibt den integrierten Text an die
+> normalen Checks (`exec_compile`, `exec_run`, `image_spec`, …). Die Metriken (`calls`, `tokens`,
+> `rounds`, `degraded`, Plan) stehen in `summary.json` unter `results[].agentic`, zählen aber nicht
+> in Score/`overall`. Details: `docs/kb/12-agenten-modus.md`, Abschnitt 6.
+
 ## Check-Typen
 
 | Check | Argument | Bestanden wenn |

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import agentic as agenticmod
 from . import config, energy, hashes, images, judge as judgemod, store, threed
 from . import exec as execmod
 from .checks import run_checks
@@ -331,8 +332,122 @@ def _skipped_image_test(test: dict, category: str, repeats: int, reason: str) ->
     }
 
 
+def _agentic_config(test: dict) -> dict | None:
+    """Normalisiert ``agentic`` am Item: ``true``/``false`` oder Dict."""
+    cfg = test.get("agentic")
+    if cfg is True:
+        return {}
+    if isinstance(cfg, dict):
+        return cfg
+    return None
+
+
+def _agentic_chat_adapter(studio: Studio, model: str, model_info: dict | None):
+    """Chat-Adapter: normalisiert Studio-``ChatResult`` auf ``{text, usage}``."""
+    def _chat(messages: list[dict], max_tokens: int = 1800,
+              temperature: float = 0.0) -> dict:
+        def call() -> object:
+            return studio.chat(messages, model=model, stream=True,
+                               max_tokens=max_tokens, temperature=temperature,
+                               reasoning_effort="none")
+        try:
+            result = call()
+        except StudioError as exc:
+            if "No model loaded" in str(exc) and model_info:
+                ensure_model(studio, model, model_info)
+                result = call()
+            else:
+                raise
+        if isinstance(result, dict):
+            return {"text": str(result.get("text") or ""),
+                    "usage": result.get("usage") or {}}
+        return {"text": str(getattr(result, "text", "") or ""),
+                "usage": getattr(result, "usage", None) or {}}
+    return _chat
+
+
+def _run_agentic_attempt(studio: Studio, model: str, test: dict, category: str,
+                         attempt: int, workdir: Path | None) -> dict:
+    """Orchestrator/Worker-Lauf; das Ergebnis geht durch die normalen Checks."""
+    started = time.time()
+    cfg = _agentic_config(test) or {}
+    params = dict(test.get("params") or {})
+    try:
+        max_subtasks = max(1, int(cfg.get("max_subtasks", 3)))
+    except (TypeError, ValueError):
+        max_subtasks = 3
+    try:
+        max_rounds = max(1, int(cfg.get("max_rounds", 2)))
+    except (TypeError, ValueError):
+        max_rounds = 2
+    try:
+        max_tokens = max(1, int(cfg.get("max_tokens") or params.get("max_tokens") or 1800))
+    except (TypeError, ValueError):
+        max_tokens = 1800
+
+    task = build_prompt(test)
+    item = {**test, "prompt": task}
+    chat = _agentic_chat_adapter(studio, model, test.get("_model_info"))
+    outcome = agenticmod.run_agentic(
+        chat, item, max_subtasks=max_subtasks, max_rounds=max_rounds,
+        max_tokens=max_tokens)
+
+    final_text = str(outcome.get("final_text") or "")
+    usage = dict(outcome.get("usage") or {})
+    result = ChatResult(text=final_text, usage=usage)
+    error = None if final_text.strip() else (outcome.get("error")
+                                             or "Agentic-Lauf ohne Ergebnis")
+    exec_result = None
+    rounds = 0
+    exec_spec = test.get("exec")
+    if exec_spec and not error:
+        messages = [{"role": "user", "content": task}]
+        result, ex, rounds, round_log = run_with_loop(
+            studio, model, messages, test, result, exec_spec)
+        exec_result = ex.to_dict()
+        exec_result["rounds"] = rounds
+        exec_result["round_log"] = round_log
+    ctx = {"exec": ex} if exec_result is not None else None
+
+    checks = run_checks(test.get("checks"), result, test, ctx) if not error else []
+    if not error and result.aborted:
+        checks.append({"check": "no_loop", "passed": False, "skipped": False,
+                       "detail": f"abgebrochen: {result.aborted} (Endlosschleife oder Zeitlimit)"})
+    scored = [c for c in checks if not c["skipped"]]
+    passed = [c for c in scored if c["passed"]]
+    score = (len(passed) / len(scored)) if scored else None
+
+    completion = 0
+    try:
+        completion = int(usage.get("completion_tokens") or 0)
+    except (TypeError, ValueError):
+        completion = 0
+    return {
+        "attempt": attempt,
+        "response": result.to_dict(),
+        "checks": checks,
+        "exec": exec_result,
+        "rounds": rounds,
+        "score": score,
+        "error": error,
+        "duration_s": round(time.time() - started, 2),
+        "agentic": {
+            "plan": outcome.get("plan") or {"subtasks": []},
+            "workers": outcome.get("workers") or [],
+            "rounds": outcome.get("rounds", 0),
+            "calls": outcome.get("calls", 0),
+            "usage": usage,
+            "tokens": completion,
+            "degraded": bool(outcome.get("degraded")),
+            "errors": outcome.get("errors") or [],
+        },
+    }
+
+
 def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: int,
                 workdir: Path | None = None) -> dict:
+    if _agentic_config(test) is not None:
+        return _run_agentic_attempt(studio, model, test, category, attempt, workdir)
     if threed.is_3d_item(test):
         return _run_3d_attempt(studio, test, category, attempt, workdir)
     if category == "visual" or test.get("type") == "image":
@@ -411,7 +526,7 @@ def run_test(studio: Studio, model: str, test: dict, category: str, repeats: int
         pass1, passk = None, None
     else:
         pass1, passk = pass_flags([a["score"] for a in attempts])
-    return {
+    test_result = {
         "id": test.get("id", ""),
         "category": category,
         "version": int(test.get("version", 1)),
@@ -425,6 +540,16 @@ def run_test(studio: Studio, model: str, test: dict, category: str, repeats: int
                         or next((c.get("detail") for c in attempts[0]["checks"]
                                  if c.get("skipped")), None)) if all_skipped else None,
     }
+    runs = [a["agentic"] for a in attempts if a.get("agentic")]
+    if runs:
+        test_result["agentic"] = {
+            "runs": runs,
+            "calls": sum(int(r.get("calls") or 0) for r in runs),
+            "tokens": sum(int(r.get("tokens") or 0) for r in runs),
+            "rounds": [r.get("rounds", 0) for r in runs],
+            "degraded": any(r.get("degraded") for r in runs),
+        }
+    return test_result
 
 
 def aggregate(results: list[dict]) -> dict:
@@ -674,7 +799,8 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
                           item_lang=item_lang)
     image_state: dict | None = None
     visual_items = [t for c, t in tests
-                    if c == "visual" and not threed.is_3d_item(t)]
+                    if c == "visual" and not threed.is_3d_item(t)
+                    and _agentic_config(t) is None]
     threed_items = [t for c, t in tests if threed.is_3d_item(t)]
     if visual_items:
         image_state = images.image_backend_available(studio)
@@ -704,6 +830,7 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         for i, (cat, test) in enumerate(tests, 1):
             test["_model_info"] = model_info
             if cat == "visual" and not threed.is_3d_item(test) \
+                    and _agentic_config(test) is None \
                     and image_state is not None \
                     and not image_state.get("available"):
                 res = _skipped_image_test(test, cat, max(1, repeats), "kein Bild-Backend")
@@ -737,6 +864,14 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
             emit_progress(progress, i, len(tests), res["id"])
     finally:
         sam = sampler.stop() if sampler is not None else None
+
+    agentic_runs = [r["agentic"] for r in run_obj.results if r.get("agentic")]
+    if agentic_runs:
+        run_obj.meta["agentic"] = {
+            "items": len(agentic_runs),
+            "calls": sum(int(a.get("calls") or 0) for a in agentic_runs),
+            "tokens": sum(int(a.get("tokens") or 0) for a in agentic_runs),
+        }
 
     if canary > 0 and tests:
         log(f"Determinismus-Canary: {min(canary, len(tests))} Items × {max(1, canary_repeats)} Läufe")
@@ -830,6 +965,7 @@ def save(run_obj: TestRun) -> Path:
             "ttft_s": first.get("ttft_s"),
             "tok_per_s": round(sum(a.get("tok_per_s") or 0 for a in attempts) / max(1, len(attempts)), 2),
             "finish_reason": first.get("finish_reason"),
+            "agentic": r.get("agentic"),
         })
 
     summary = {

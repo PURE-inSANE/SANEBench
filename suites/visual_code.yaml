@@ -63,6 +63,71 @@ tests:
       - regex: '(?is)(?=.*CreateImage\s*\()(?=.*SaveImage\s*\()'
       - not_contains: '(?i)(OpenWindowedScreen|OpenScreen)'
 
+  - id: voxel-pagoda-agentic
+    weight: 1.0
+    category: visual
+    type: code
+    agentic: {max_subtasks: 3, max_rounds: 2}
+    prompt: |
+      Du bist Orchestrator. Zerlege die Aufgabe in Teilaufgaben (Projektion,
+      Voxel-Modell, Zeichnen/PNG), delegiere sie an Worker und integriere die
+      Beiträge zu einem lauffähigen Gesamtprogramm.
+
+      Ziel: Ein PureBasic-Konsolenprogramm (OpenConsole(), KEIN Fenster, kein
+      Screen, kein OpenWindow/OpenWindowedScreen), das eine isometrische
+      3D-Voxel-Pagode rendert und als "out.png" speichert.
+
+      Harte Randbedingungen:
+      - Bild 256x256, weisser Hintergrund.
+      - Pagode aus Voxeln: Sockel, mindestens 3 Etagen und Dächer.
+      - Isometrische Projektion selbst rechnen (keine Engine), jedes Voxel als
+        gefülltes Rechteck zeichnen.
+      - Bild mit CreateImage erzeugen, mit UsePNGImageEncoder() den PNG-Encoder
+        aktivieren und mit SaveImage als "out.png" speichern.
+      - Nur reine PureBasic-Befehle, keine Includes aus dem Examples-Ordner.
+      - Kein Screen und kein Fenster.
+
+      Gib am Ende nur den vollständigen Code aus, keine Erklärung.
+    prompt_en: |
+      You are the orchestrator. Split the task into subtasks (projection, voxel
+      model, drawing/PNG), delegate them to workers, and integrate the
+      contributions into one runnable program.
+
+      Goal: a PureBasic console program (OpenConsole(), NO window, no screen,
+      no OpenWindow/OpenWindowedScreen) that renders an isometric 3D voxel
+      pagoda and saves it as "out.png".
+
+      Hard constraints:
+      - 256x256 image, white background.
+      - Pagoda made of voxels: base, at least 3 floors and roofs.
+      - Compute the isometric projection yourself (no engine), draw each voxel
+        as a filled rectangle.
+      - Create the image with CreateImage, activate the PNG encoder with
+        UsePNGImageEncoder() and save it as "out.png" using SaveImage.
+      - Pure PureBasic commands only, no includes from the Examples folder.
+      - No screen and no window.
+
+      Output only the complete code, no explanation.
+    exec:
+      runtime: purebasic
+      timeout_s: 120
+    params: {temperature: 0, max_tokens: 2048, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - exec_run: {exit_code: 0}
+      - image_exists: {file: out.png}
+      - image_spec:
+          file: out.png
+          canvas: [256, 256]
+          background: "#ffffff"
+          coverage: {min_ratio: 0.08}
+          regions:
+            - {box: [0, 0, 256, 64], max_ratio: 0.02}
+            - {box: [32, 96, 192, 96], min_ratio: 0.05}
+            - {box: [64, 192, 128, 64], min_ratio: 0.15}
+      - regex: '(?is)(?=.*CreateImage\s*\()(?=.*SaveImage\s*\()'
+      - not_contains: '(?i)(OpenWindowedScreen|OpenScreen)'
+
   - id: voxel-pagoda-html
     weight: 1.0
     category: visual
