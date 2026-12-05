@@ -6,7 +6,8 @@ Vollständiger Ausbauplan (Plattform, Trust, Executor, GUI): **[../plan/roadmap.
 
 Kurzfassung der Pakete: 1 Fundament (Store/SQLite, `pass^k`, CI) · 2 Executor (compile/run/assert,
 `pbcompiler`) · 3 Autotune + Dauerprognose · 4 T2/T3-Items · 5 GUI Stufe 1 · 6 Publish + Leaderboard
-· 7 Bild-Track · 8 GUI Stufe 2.
+· 7 Bild-Track · 8 GUI Stufe 2 · 9 Agenten-Modus · 10 Soft-Judge.
+Details zu 9/10: [12-agenten-modus.md](12-agenten-modus.md).
 
 ## Blockierend für aussagekräftige Ergebnisse
 

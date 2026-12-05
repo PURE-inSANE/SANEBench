@@ -33,6 +33,8 @@ Hintergründe in [`docs/kb/10-benchmark-plattform.md`](docs/kb/10-benchmark-plat
 | Executor (compile/run/assert, 2D/3D) | geplant (Paket 2, siehe `docs/kb/11-visuelle-tests.md`) |
 | Autotune + Dauerprognose | geplant (Paket 3) |
 | GUI Stufe 1 (Run + Ergebnisse) | geplant (Paket 5) |
+| Agenten-Modus (`AGENTS.md`, Skill, `agent`) | geplant (Paket 9, siehe `docs/kb/12-agenten-modus.md`) |
+| Soft-Judge (`--judge local/cloud`) | geplant (Paket 10) |
 | Publish + Leaderboard | geplant (Paket 6, siehe `docs/kb/10-benchmark-plattform.md`) |
 | Bild-Track (Diffusion) | geplant (Paket 7) |
 
@@ -135,6 +137,10 @@ Vollständig in [`docs/plan/roadmap.md`](docs/plan/roadmap.md). Kurzfassung:
 3. **Autotune + Estimator** – Kandidatengitter, Kontext-Kurve, Dauerprognose.
 4. **T2/T3-Items** – Fehlerinjektion, 64k/128k, Widerspruchstests, Item-Familien.
 5. **GUI Stufe 1**, dann **Publish/Leaderboard**, **Bild-Track**, **GUI Stufe 2**.
+6. **Agenten-Modus** (Pakete 9/10): `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema,
+   `--judge off|local|cloud|both`.
+
+Grundregel dabei: **Zahlen nur aus dem Core** – der Agent darf deuten, nicht bewerten.
 
 Sofortmaßnahmen unabhängig davon:
 - **PureBasic 6.41 installieren** (oder `%PBCOMPILER%` setzen) → Compile-Checks werden aktiv.

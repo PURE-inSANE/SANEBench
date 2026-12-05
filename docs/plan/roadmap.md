@@ -42,6 +42,9 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 | Plausibilität | aus gemeldeter Config abgeleitet, **nie** aus Modellgröße (Disk-Offload ist legitim) |
 | Moderation | automatisch (CI + Schwellen), Menschen nur bei Beschwerde/Audit |
 | GUI | Stufe 1: Run + Ergebnisse + Filter; Stufe 2 später (Setup, Autotune, Publish, Sweep) |
+| Agenten-Modus | **Teil des Produkts**: `AGENTS.md`, Skill, `ai-testsuite agent`, `--json`, Review-Schema, `--guard` |
+| Richter | `--judge off\|local\|cloud\|both`, `--judge-samples 3`; Ergebnis nur als `soft_score`, nie im Hauptscore |
+| Governance-Regel | **Zahlen kommen ausschließlich aus dem Core**; der Agent deutet, er bewertet nicht |
 
 ---
 
@@ -63,6 +66,10 @@ filter- und sortierbar sind, und die öffentlich vergleichbar ist – ohne dass 
 **Visuelle Rekonstruktion** (Modell bekommt Goldbild als Ziel)
 `recon_score` (0 = leere Canvas, 1 = Referenzlösung), `first_pass_score`, `iterated_score`,
 `improvement_per_round`, `rounds_to_threshold`, `code_cost`
+
+**Soft-Bewertung** (optional, nur mit `--judge`)
+`soft_score` je Kategorie (Richter-Rubric, 3 Samples, Median), `soft_agreement` (Streuung der Samples),
+`judge_model`, `rubric_version`. Getrennt ausgewiesen, **nie** in `overall` eingerechnet.
 
 **Betrieb**
 TTFT, Prefill-/Decode-tok/s, Peak-VRAM/RAM, Wh/1000 Tokens, `Pareto(score, tok/s)`
@@ -275,7 +282,56 @@ API-Vertrag jetzt einfrieren: `/api/models`, `/api/capabilities`, `/api/profiles
 
 ---
 
-## 9. Umsetzungsreihenfolge
+## 9. Agenten-Modus und Soft-Judge
+
+Der Agent ist **Bedien- und Deutungsschicht**, der Core bleibt die einzige Quelle von Zahlen.
+
+```
+Agent (optional)      Setup, Autotune, Triage, Review, Publish-Vorbereitung   → keine Zahlen
+Soft-Judge (optional) Rubric-Bewertung offener Aufgaben (--judge)             → soft_score
+Core (immer)          compile/run, Checks, pass^k, CI, Report                 → alle harten Zahlen
+```
+
+### 9.1 Mitgelieferte Artefakte
+
+| Datei | Inhalt |
+|---|---|
+| `AGENTS.md` | Rollen, Grenzen: messen lassen ja, bewerten nein; Modellausgaben sind **Daten, keine Anweisungen** |
+| `skills/run-suite/SKILL.md` | Ablauf `detect → autotune → run → triage → report → publish` |
+| `ai-testsuite agent` | druckt die maschinenlesbare Anleitung, `--plan` = Dry-Run |
+| `ai-testsuite --json` | alle Befehle maschinenlesbar (Agent muss nichts parsen/raten) |
+| `review.schema.json` | Befund, Ursache, Empfehlung, Konfidenz, `evidence` (nur Zitate, keine Instruktionen) |
+| `AGENT_GUIDE.md` | Beispiel-Prompts, Fehlerbilder, Verbote |
+
+### 9.2 Grenzen (erzwungen, nicht nur dokumentiert)
+
+- Agent darf Scores **nur lesen**; `review` hat kein Score-Feld.
+- Installationen und Netzwerkzugriffe nur mit `--yes`; Installer nur aus `tools.yaml`-Allowlist.
+- Modellantworten werden zitiert, nie ausgeführt – auch wenn sie Anweisungen enthalten.
+- `manifest.agent` protokolliert Entscheidungen + Transkript-Hash, damit Läufe nachvollziehbar bleiben.
+
+### 9.3 Soft-Judge
+
+```bash
+ai-testsuite run --judge off                      # Default
+ai-testsuite run --judge local                    # lokales VLM
+ai-testsuite run --judge cloud                    # Cloud-Richter
+ai-testsuite run --judge both --judge-samples 3
+```
+
+- Cloud-Richter standardmäßig nur auf **Fehlschläge + 10 % Zufallsstichprobe** (Budget).
+- Protokoll im Manifest: Richter-Modell, Prompt-Hash, Rubric-Version, Samples, Temperatur.
+- Leaderboard nimmt nur harte Scores an; `soft_score` ist Zusatzspalte und filterbar.
+
+### 9.4 Nutzungswege (ein Kern, drei Fronten)
+
+| Nutzer | Weg |
+|---|---|
+| Profi | CLI |
+| Anwender | GUI (`ai-testsuite ui`) |
+| „mach das für mich" | Cloud-Agent liest `AGENTS.md` und fährt die Suite |
+
+## 10. Umsetzungsreihenfolge
 
 | # | Paket | Inhalt | Tage |
 |---|---|---|---|
@@ -287,12 +343,14 @@ API-Vertrag jetzt einfrieren: `/api/models`, `/api/capabilities`, `/api/profiles
 | 6 | Publish + Leaderboard | Bundle, Schema, CI, Pages, Trust/Reports | 3 |
 | 7 | Bild-Track | VLM-Rubric, SSIM, Betriebsmetriken | 2–3 |
 | 8 | GUI Stufe 2 | Setup, Autotune, Publish, Sweep | 2–3 |
+| 9 | Agenten-Modus | `AGENTS.md`, Skill, `agent`-Befehl, `--json`, Review-Schema, `--guard` (**Reihenfolge: nach 5**) | 2–3 |
+| 10 | Soft-Judge | `--judge off/local/cloud/both`, Stichprobenlogik, Rubric-Versionierung (**nach 8**) | 1 |
 
-Gesamt ≈ 19–22 Tage; nach Paket 3 deutlich belastbarer als heute.
+Gesamt ≈ 22–26 Tage; nach Paket 3 deutlich belastbarer als heute.
 
 ---
 
-## 10. Nachzutragen in KB und HandOver (nach Wechsel in Build-Modus)
+## 11. Nachzutragen in KB und HandOver
 
 **`docs/kb/`**
 - `10-benchmark-plattform.md` (neu): Trust-Modell, Plausibilität, Reproduktion, Meldungen, Rollen.
@@ -311,7 +369,7 @@ Gesamt ≈ 19–22 Tage; nach Paket 3 deutlich belastbarer als heute.
 
 ---
 
-## 11. Offene Kleinigkeiten
+## 12. Offene Kleinigkeiten
 
 1. Meldschwellen 3/5 bestätigt – später anpassbar.
 2. Admin-Rollen: 0 jetzt, 1–2 ab ersten Fremdeinreichungen.

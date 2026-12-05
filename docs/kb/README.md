@@ -17,6 +17,7 @@ verifiziert wurden** – Vermutungen gehören nach `09-offene-punkte.md`.
 | [09-offene-punkte.md](09-offene-punkte.md) | Bekannte Lücken, Roadmap | 2026-12-05 |
 | [10-benchmark-plattform.md](10-benchmark-plattform.md) | Trust, Reproduktion, Meldungen, Rollen, Veröffentlichung | 2026-12-05 (Plan) |
 | [11-visuelle-tests.md](11-visuelle-tests.md) | 2D/3D-Prüfung, `spec.json`, Goldbild-Grenzen | 2026-12-05 (Plan) |
+| [12-agenten-modus.md](12-agenten-modus.md) | Agent als Operator/Deuter, Judge-Flags, Grenzen | 2026-12-05 (Plan) |
 
 Umsetzungsplan: [../plan/roadmap.md](../plan/roadmap.md)
 
