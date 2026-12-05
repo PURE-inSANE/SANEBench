@@ -11,7 +11,9 @@ SUITES_DIR = ROOT / "suites"
 RESULTS_DIR = ROOT / "results"
 PROFILES_FILE = ROOT / "profiles.yaml"
 
-STUDIO_URL = os.environ.get("UNSLOTH_STUDIO_URL", "http://127.0.0.1:8888").rstrip("/")
+STUDIO_URL = (os.environ.get("SANEBENCH_BASE_URL")
+              or os.environ.get("UNSLOTH_STUDIO_URL")
+              or "http://127.0.0.1:8888").rstrip("/")
 HOME = Path(os.environ.get("USERPROFILE", str(Path.home())))
 CONFIG_FILE = HOME / ".sanebench" / "config.yaml"
 DEFAULT_LANG = (os.environ.get("SANEBENCH_LANG") or "en").strip().lower()

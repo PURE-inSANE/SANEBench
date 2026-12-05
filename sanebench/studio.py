@@ -19,7 +19,8 @@ from typing import Any, Iterable
 
 import requests
 
-from .config import SECRET_FILE, STUDIO_URL, TOKEN_FILE
+from . import config
+from .config import SECRET_FILE, TOKEN_FILE
 
 
 class StudioError(RuntimeError):
@@ -79,8 +80,9 @@ def _looks_repetitive(text: str, block: int = 80, repeats: int = 3) -> bool:
 
 
 class Studio:
-    def __init__(self, base: str = STUDIO_URL, timeout: int = 900):
-        self.base = base.rstrip("/")
+    def __init__(self, base: str | None = None, timeout: int = 900):
+        # Basis-URL zur Laufzeit lesen, damit --base-url/ENV greifen.
+        self.base = (base or config.STUDIO_URL).rstrip("/")
         self.timeout = timeout
         self._token: str | None = None
         self.session = requests.Session()

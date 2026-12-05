@@ -78,7 +78,17 @@ results/           Messläufe (nicht versioniert)
 ```
 
 Verfügbar: `autotune`, `replay`, `publish` (Bundle), `verify` (Hashes), `agent` (Anleitung für
-fremde Agenten). Geplant: `sweep`, `image`, `ext` (Community-Extensions).
+fremde Agenten), `backends` (OpenAI-kompatible Server prüfen) und `parity` (Runs vergleichen).
+
+Jedes OpenAI-kompatible Backend (llama.cpp, Ollama, LM Studio, vLLM) lässt sich über eine Basis-URL
+ansprechen; Studio bleibt der Default:
+
+```powershell
+.\.venv\Scripts\python.exe -m sanebench backends --probe http://127.0.0.1:8888 --probe ollama=http://127.0.0.1:11434
+.\.venv\Scripts\python.exe -m sanebench --base-url http://127.0.0.1:8080 models
+```
+
+Geplant: `sweep`, `image`, `ext` (Community-Extensions).
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 
 Übergabe und Projektstatus: **[HandOver.md](HandOver.md)**

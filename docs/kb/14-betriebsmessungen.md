@@ -52,10 +52,17 @@ KV-Cache-Reuse oder unterschiedliche Chat-Templates – nicht „das Modell ist 
 Dasselbe Modell, dieselben Items, mehrere Backends:
 
 ```bash
-sanebench run --profile standard --backends studio,llama.cpp,ollama --parity
+sanebench --base-url http://127.0.0.1:8080 run --profile standard
+sanebench backends --probe studio=http://127.0.0.1:8888 --probe ollama=http://127.0.0.1:11434
+sanebench parity --runs <id_studio> <id_llamacpp>
 ```
 
-Ausgabe: Matrix `Capability × Backend` mit Differenz zum Referenz-Backend.
+`backends --probe` zeigt Name, Erreichbarkeit, Modellanzahl und erstes Modell je URL.
+`parity` ist ein Alias auf `report --compare`; die Differenztabelle je Capability entsteht aus den
+Runs. Backend-Parität gilt nur bei **identischem Modell** (gleiche Modell-ID/Quantisierung), sonst
+vergleicht der Report Modelle.
+
+Status: Adapter + `backends`-Befehl umgesetzt; Harness-Vergleich offen.
 
 | Ursache für Abweichung | Erkennungsmerkmal |
 |---|---|
@@ -64,8 +71,8 @@ Ausgabe: Matrix `Capability × Backend` mit Differenz zum Referenz-Backend.
 | Sampler-Defaults | Streuung bei gleichem `temperature 0` (Canary!) |
 | Kontext-Handling | lange Items scheitern nur bei einem Backend |
 
-Voraussetzung: Backend-Adapter (Paket 15). Für `openai`-kompatible Backends genügt URL + Modellname;
-Laden/Autotune ist Studio-spezifisch.
+Voraussetzung: Backend-Adapter (Paket 15). Für `openai`-kompatible Backends genügt Basis-URL +
+Modellname (`--base-url`/`SANEBENCH_BASE_URL`); Laden/Autotune ist Studio-spezifisch.
 
 ## 4. Harness-Vergleich (Soft)
 

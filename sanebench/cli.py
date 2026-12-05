@@ -7,9 +7,14 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, i18n, report, runner
+from . import backends, config, i18n, report, runner
 from .i18n import t
 from .studio import Studio, StudioError
+
+
+def _studio() -> Studio:
+    """Studio-Client mit aktuell konfigurierter Basis-URL (ENV/--base-url)."""
+    return Studio()
 
 
 def cmd_models(args) -> int:
@@ -30,6 +35,51 @@ def cmd_models(args) -> int:
         print(t("models.item", id=m.get("id"), quant=m.get("quant"), ctx=m.get("context_length")))
     if not models:
         print(t("models.none"))
+    return 0
+
+
+def cmd_backends(args) -> int:
+    """OpenAI-kompatible Backends prüfen (Erreichbarkeit, Modelle)."""
+    specs = args.probe or [config.STUDIO_URL]
+    rows = []
+    for spec in specs:
+        try:
+            entry = backends.parse_backend(spec)
+        except ValueError as exc:
+            print(f"Ungültiges Backend '{spec}': {exc}")
+            return 2
+        result = backends.probe(entry["url"])
+        rows.append({
+            "name": entry["name"],
+            "url": entry["url"],
+            "ok": result["ok"],
+            "count": len(result["models"]),
+            "first": result["models"][0] if result["models"] else "-",
+            "error": result["error"],
+        })
+
+    name_w = max([len("Name")] + [len(r["name"]) for r in rows])
+    first_w = max([len("erstes Modell")] + [len(r["first"]) for r in rows])
+    print(f"{'Name':<{name_w}}  {'erreichbar':<10}  {'Modelle':>7}  {'erstes Modell':<{first_w}}")
+    print(f"{'-' * name_w}  {'-' * 10}  {'-' * 7}  {'-' * first_w}")
+    for r in rows:
+        reachable = "ja" if r["ok"] else "nein"
+        print(f"{r['name']:<{name_w}}  {reachable:<10}  {r['count']:>7}  {r['first']:<{first_w}}")
+        if r["error"]:
+            print(f"  {r['url']}: {r['error']}")
+    return 0 if all(r["ok"] for r in rows) else 1
+
+
+def cmd_parity(args) -> int:
+    """Alias auf den Report-Vergleich; Backend-Parität nur bei identischem Modell."""
+    if not args.runs or len(args.runs) < 2:
+        print("Fehlermeldung: --runs braucht mindestens zwei Run-IDs.")
+        print("Beispiel: sanebench parity --runs 2026-01-01_1200_modell 2026-01-01_1300_modell")
+        return 2
+    print(report.compare(args.runs))
+    print()
+    print("Hinweis: Backend-Parität ist nur bei identischem Modell gültig "
+          "(gleiche Modell-ID/Quantisierung); sonst vergleicht der Report Modelle.")
     return 0
 
 
@@ -301,12 +351,21 @@ def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--lang", choices=["de", "en"], default=None,
                         help="UI-Sprache (Default: SANEBENCH_LANG, config.yaml oder en)")
+    common.add_argument("--base-url", default=None,
+                        help="Basis-URL des OpenAI-kompatiblen Backends "
+                             "(überschreibt SANEBENCH_BASE_URL/Default für diesen Aufruf)")
     p = argparse.ArgumentParser(prog="sanebench", parents=[common],
                                 description="KI-Modell-Test-Suite (Unsloth Studio)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sp = sub.add_parser("models", help="Aktives Modell und Offload-Status anzeigen")
     sp.set_defaults(func=cmd_models)
+
+    sp = sub.add_parser("backends", help="OpenAI-kompatible Backends prüfen")
+    sp.add_argument("--probe", action="append", metavar="SPEC",
+                    help="Backend prüfen, z. B. http://127.0.0.1:11434 oder name=URL "
+                         "(mehrfach angebbar; ohne Angabe: konfiguriertes Backend)")
+    sp.set_defaults(func=cmd_backends)
 
     sp = sub.add_parser("load", help="Modell mit gespeichertem Profil laden")
     sp.add_argument("--profile", required=True, help="Profilname aus profiles.yaml")
@@ -379,8 +438,15 @@ def main(argv=None) -> int:
     sp.add_argument("--compare", nargs="+", help="Runs vergleichen (IDs oder 'latest')")
     sp.set_defaults(func=cmd_report)
 
+    sp = sub.add_parser("parity", help="Runs vergleichen (Backend-Parität, Alias auf report --compare)")
+    sp.add_argument("--runs", nargs="+", metavar="RUN",
+                    help="Run-IDs (oder 'latest'); mindestens zwei")
+    sp.set_defaults(func=cmd_parity)
+
     args = p.parse_args(argv)
     i18n.set_language(args.lang)
+    if args.base_url:
+        config.STUDIO_URL = args.base_url.rstrip("/")
     if getattr(args, "categories", None) and isinstance(args.categories, str):
         args.categories = [c.strip() for c in args.categories.split(",") if c.strip()]
     if getattr(args, "test", None) and isinstance(args.test, str):
