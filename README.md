@@ -38,6 +38,9 @@ python -m venv .venv
 # Nur bestimmte Kategorien
 .\.venv\Scripts\python.exe -m sanebench run --categories coding,instruction-format
 
+# Visuelle Programmieraufgaben (2D/3D-Code, headless geprüft)
+.\.venv\Scripts\python.exe -m sanebench run --categories visual
+
 # Determinismus-Canary: 3 Items zweimal bei temperature 0 wiederholen
 .\.venv\Scripts\python.exe -m sanebench run --profile quick --canary 3
 
@@ -160,7 +163,7 @@ Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 | `german` | suites/german.yaml | Sprachtreue, Fachbegriffe, Orthografie |
 | `knowledge` | suites/knowledge.yaml | Fakten, Kalibrierung, Verweigerung statt Halluzination |
 | `performance` | suites/performance.yaml | TTFT, tok/s, Prefill, Speicher |
-| `visual` | suites/visual_diffusion.yaml + visual_3d.yaml | Bild-Track (`image_exists`/`image_similarity`) und 3D-Silhouette (`silhouette_iou`); ohne Backend/Grafik `skipped` |
+| `visual` | suites/visual_diffusion.yaml + visual_3d.yaml + visual_code.yaml | Bild-Track (`image_exists`/`image_similarity`), 3D-Silhouette (`silhouette_iou`) und 2D/3D-Programmieritems (Voxel-Pagode in PureBasic/HTML); ohne Backend/Grafik/Werkzeug `skipped` |
 
 ## Hinweise
 
@@ -174,3 +177,14 @@ Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 - Der 3D-Silhouettentest (`suites/visual_3d.yaml`, ebenfalls Kategorie `visual`) braucht
   einen echten OpenGL-/Ogre-Kontext. Auf headless-Systemen wird er mit Grund `headless`
   übersprungen, nicht als Modellfehler gewertet.
+
+### Visuelle Programmieraufgaben
+
+`suites/visual_code.yaml` (Kategorie `visual`) prüft, ob ein Modell **Code** schreiben kann, der
+ein Bild erzeugt – ohne Grafikkontext. `voxel-pagoda-purebasic` kompiliert und startet ein
+PureBasic-Konsolenprogramm, das eine 3D-Voxel-Pagode offscreen als 256×256-PNG rendert; geprüft
+werden Canvas, Hintergrund, Gesamt-`coverage` und `regions` (Himmel leer, Mitte/Sockel gefüllt).
+`voxel-pagoda-html` verlangt eine eigenständige `index.html` mit Canvas und Inline-JavaScript;
+geprüft werden Struktur/Inline-Script, fehlende externe Ressourcen (`html_page`), die
+JavaScript-Syntax (`html_js_syntax`, via `node --check`) und weiche Strukturmerkmale
+(`voxel_structure`). HTML wird damit syntaktisch/strukturell, nicht pixelgenau bewertet.

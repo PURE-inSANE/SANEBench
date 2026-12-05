@@ -49,7 +49,10 @@ tests:
 | `exec_stdout` | Regex | Muster in der Konsolenausgabe |
 | `exec_stderr_empty` | `true` | stderr ist leer |
 | `exec_artifact` | `{name}` | Artefakt wurde erzeugt (Hash vorhanden) |
-| `image_spec` | Spec-Dict inkl. `file` | PNG-Artefakt erfüllt Canvas/Hintergrund/Proben/Formen; Pillow fehlt → `skipped` |
+| `image_spec` | Spec-Dict inkl. `file` | PNG-Artefakt erfüllt Canvas/Hintergrund/Proben/Formen/`coverage`/`regions`; Pillow fehlt → `skipped` |
+| `html_page` | `{require?: [...]}` | vollständige Seite (`<html`/`<!doctype`), `<canvas` mit `id` oder `width`/`height`, Inline-`<script>`; keine externen Ressourcen (`<script src=`, `<link href=`, `http(s)://`, `fetch(`, `import(`-URL) |
+| `html_js_syntax` | `true` | Inline-`<script>`-Blöcke sind syntaktisch valides JavaScript (`node --check`, führt nichts aus); ohne `node` `skipped` |
+| `voxel_structure` | `{min_loops: 2, required_tokens: ["voxel"]}` | Schleifen/`forEach` ≥ `min_loops` **oder** `layers`/`ebenen`-Variable; alle `required_tokens` kommen vor (case-insensitiv, bewusst weich) |
 | `image_exists` | `true` (Pfad aus Kontext) | Datei existiert, > 100 Bytes, gültige PNG-Signatur |
 | `image_similarity` | `{min_ssim: 0.85}` | Ähnlichkeit zur `reference` ≥ Schwelle; ohne Referenz `skipped` |
 | `silhouette_iou` | `{min_iou: 0.8}` | IoU der 3D-Silhouetten zur `reference` ≥ Schwelle; ohne Referenz `skipped` |
@@ -69,6 +72,8 @@ Schema-Bibliothek als Abhängigkeit.
 | Check | Voraussetzung | Fallback |
 |---|---|---|
 | `purebasic_compile` | `pbcompiler.exe` (ENV `PBCOMPILER` oder Standardpfade) | `skipped`, zählt nicht in den Score |
+| `exec_compile` / `exec_run` | `exec`-Block + Runtime (`pbcompiler`, `node`) | `skipped`, zählt nicht in den Score |
+| `html_js_syntax` | `node` im `PATH` | `skipped`, zählt nicht in den Score |
 
 ## Geplante Executor-Checks (`exec`-Block, siehe `docs/plan/roadmap.md`)
 

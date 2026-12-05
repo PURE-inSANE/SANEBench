@@ -1,6 +1,6 @@
 # 11 – Visuelle Tests (2D/3D mit Bordmitteln)
 
-Stand 2026-12-05 · Status: **Paket 2 umgesetzt, Bild-Track vorbereitet, 3D (4b) headless-fähig** (Umsetzung siehe `docs/plan/roadmap.md`)
+Stand 2026-12-05 · Status: **Paket 2 umgesetzt, Bild-Track vorbereitet, 3D (4b) headless-fähig, 2D/3D-Programmieritems (Voxel-Pagode PB+HTML) umgesetzt** (Umsetzung siehe `docs/plan/roadmap.md`)
 
 Ziel: Prüfen, ob generierter Grafik-Code **wirkt** – nicht nur, ob er kompiliert. Nur mit
 PureBasic-Bordmitteln (VectorDrawing, Ogre), damit jeder User die Tests ohne Zusatzsoftware fahren
@@ -216,4 +216,40 @@ vorausgesetzt. Der Track prüft zuerst das Backend und meldet ohne Endpunkt alle
   0.85). Ohne Referenz ist `image_similarity` `skipped`, nicht `fail`.
 - Suite: `suites/visual_diffusion.yaml` (Kategorie `visual`, zwei Prompt-Items). `reference` bleibt
   dort leer; ein gesetztes Referenzbild aktiviert den Ähnlichkeitsvergleich.
+
+## 10. 2D/3D-Programmieritems (Voxel-Pagode)
+
+Status: umgesetzt in `suites/visual_code.yaml` (Kategorie `visual`, `type: code`). Das Modell muss
+**Code schreiben**, der ein Bild erzeugt – nicht ein Bild generieren. Beide Items laufen headless,
+also ohne Fenster, Desktop oder Grafikkontext.
+
+### 10.1 Warum headless
+
+- 2D entsteht offscreen in einer `Image` (`CreateImage` → `ImageOutput` → `SaveImage`), 3D wird als
+  Voxelmenge selbst projiziert. Es gibt keinen Screen, keine GPU und keinen Fenstermanager – der
+  Test ist damit deterministisch und auf Servern/CI lauffähig.
+- Damit fällt die frühere Einschränkung „3D nur mit Ogre-Kontext, sonst `skipped`" für diese Items
+  weg: die Pagode ist ein Rechen- und Zeichenproblem, kein Renderer-Problem.
+
+### 10.2 Was geprüft wird
+
+| Item | Prüfung |
+|---|---|
+| `voxel-pagoda-purebasic` | `exec_compile` + `exec_run` (pbcompiler), `image_exists`, `image_spec` (Canvas 256×256, weisser Grund, `coverage` ≥ 0.08, `regions`: Himmel oben ≤ 0.02, Mitte ≥ 0.05, Sockel unten ≥ 0.15), `regex` auf `CreateImage` **und** `SaveImage`, `not_contains` gegen `OpenWindowedScreen`/`OpenScreen` |
+| `voxel-pagoda-html` | `html_page` (vollständige Seite, Canvas, Inline-Script, keine externen Ressourcen), `html_js_syntax` (`node --check` der Inline-Blöcke), `voxel_structure` (≥ 2 Schleifen oder Ebenen-Variable, Tokens `voxel` und `pagode`) |
+
+`coverage`/`regions` in `image_spec` zählen Pixel, die je Kanal um mehr als 12/255 vom
+`background` abweichen. So ist „Bild nicht leer / Motiv in diesem Bereich vorhanden" prüfbar, ohne
+Goldbild; Regionen erlauben die Grobkomposition (Himmel leer, Mitte und Sockel gefüllt).
+
+### 10.3 Grenzen
+
+- **HTML wird syntaktisch/strukturell geprüft, nicht pixelgenau.** `html_page` und
+  `html_js_syntax` finden fehlende Canvas-/Script-Teile, externe Einbindungen und Syntaxfehler;
+  sie beweisen nicht, dass die Zeichnung wie eine Pagode aussieht. `voxel_structure` ist bewusst
+  weich (Schleifen + Schlüsselwörter), damit Programmierfähigkeit zählt, nicht Stil – ein Modell
+  kann den Test mit einer falschen, aber strukturierten Zeichnung bestehen.
+- Der PB-Pfad ist stärker (kompiliert, läuft, Pixelanteile), aber weiter grob: Antialiasing und
+  Rundung fallen unter die Toleranz, eine künstlerisch schlechte Pagode kann bestehen.
+- `node` bzw. `pbcompiler` fehlen → betroffene Checks `skipped`, nie Modellfehler.
 

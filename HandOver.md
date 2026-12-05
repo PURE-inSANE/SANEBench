@@ -40,6 +40,7 @@ Stand 2026-12-05: **173 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 | 16 Lokalisierung (locales, --lang) | fertig (UI + Item-Varianten + Fortschritt + GUI-Umschalter) |
 | 7 Bild-Track (Diffusion) | umgesetzt; echter Lauf offen (kein Diffusionsmodell installiert) |
 | 4b 3D-Silhouettentest | umgesetzt; echter Lauf offen (headless, braucht Grafikkontext) |
+| 4c 2D/3D-Programmieritems (Voxel-Pagode PB+HTML) | umgesetzt; headless prüfbar (`image_spec` mit `coverage`/`regions`, `html_page`, `html_js_syntax`, `voxel_structure`) |
 
 ### Verifikation (letzter Durchgang)
 

@@ -23,7 +23,7 @@ suites/*.yaml ──► config.load_suite ──► runner.collect_tests ──�
 |---|---|---|
 | `config.py` | Pfade, Kategorien→Datei, Laufprofile | `load_suite`, `load_profiles`, `all_categories` |
 | `studio.py` | HTTP-Client, Auth/Token-Refresh, SSE-Streaming, TTFT, Tool-Call-Akkumulation, Ladeprofile | `Studio.chat`, `.load`, `.status`, `.loaded_models`, `.hardware` |
-| `checks.py` | 19 Check-Typen, Mini-JSON-Schema-Validator, PureBasic-Compile | `run_checks(specs, result, test)` |
+| `checks.py` | Check-Engine (Text, JSON, Exec, Bild, HTML/Struktur), Mini-JSON-Schema-Validator, PureBasic-Compile | `run_checks(specs, result, test)` |
 | `runner.py` | Testauswahl, Prompt-Generatoren (Needle), Ausführung, Aggregation, Persistenz | `run`, `save`, `collect_tests`, `build_needle` |
 | `report.py` | Markdown-Report, HTML-Dashboard (inline, ohne CDN), Run-Vergleich | `write_reports`, `compare`, `list_runs` |
 | `hashes.py` | Suite-, Config- und Hardware-Fingerprints | `suite_hashes`, `config_fingerprint`, `hardware_fingerprint` |

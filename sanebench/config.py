@@ -36,7 +36,7 @@ SUITE_FILES = {
 # Zusätzliche Dateien, die in dieselbe Kategorie einsortiert werden.
 # So bleibt `visual` eine Kategorie, enthält aber Bild- und 3D-Items.
 SUITE_EXTRA_FILES = {
-    "visual": ("visual_3d.yaml",),
+    "visual": ("visual_3d.yaml", "visual_code.yaml"),
 }
 
 # Auflösung der Profil-Sets für `run --profile`

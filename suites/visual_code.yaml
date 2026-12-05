@@ -1,0 +1,98 @@
+name: visual_code
+description: >
+  2D/3D-Programmieritems (Roadmap-Paket 4). Das Modell schreibt Code, der ein
+  Bild erzeugt; geprüft wird headless – ohne Grafikkontext. PureBasic rendert
+  offscreen in eine Image und speichert PNG (`image_spec` mit `coverage`/
+  `regions`), HTML/Canvas wird strukturell und per JavaScript-Syntaxprüfung
+  bewertet. Die Checks sind bewusst weich: sie prüfen Programmierfähigkeit,
+  nicht Stil. Ohne `pbcompiler` bzw. `node` enden die betroffenen Checks als
+  `skipped`, nie als Modellfehler.
+category: visual
+tests:
+  - id: voxel-pagoda-purebasic
+    weight: 1.0
+    category: visual
+    type: code
+    prompt: |
+      Schreibe ein PureBasic-Konsolenprogramm (OpenConsole(), KEIN Fenster, kein
+      Screen, kein OpenWindow/OpenWindowedScreen), das eine 3D-Voxel-Pagode
+      rendert und als "out.png" speichert.
+
+      Vorgaben:
+      - Bild 256x256, weisser Hintergrund.
+      - Pagode aus Voxeln: Sockel, mindestens 3 Etagen und Dächer.
+      - Isometrische Projektion selbst rechnen (keine Engine), jedes Voxel als
+        gefülltes Rechteck zeichnen.
+      - Bild mit CreateImage erzeugen, mit UsePNGImageEncoder() den PNG-Encoder
+        aktivieren und mit SaveImage als "out.png" speichern.
+      - Nur reine PureBasic-Befehle, keine Includes aus dem Examples-Ordner.
+
+      Nur Code in einem ```purebasic-Block, keine Erklärung.
+    prompt_en: |
+      Write a PureBasic console program (OpenConsole(), NO window, no screen, no
+      OpenWindow/OpenWindowedScreen) that renders a 3D voxel pagoda and saves it
+      as "out.png".
+
+      Requirements:
+      - 256x256 image, white background.
+      - Pagoda made of voxels: base, at least 3 floors and roofs.
+      - Compute the isometric projection yourself (no engine), draw each voxel
+        as a filled rectangle.
+      - Create the image with CreateImage, activate the PNG encoder with
+        UsePNGImageEncoder() and save it as "out.png" using SaveImage.
+      - Pure PureBasic commands only, no includes from the Examples folder.
+
+      Only code in a ```purebasic block, no explanation.
+    exec:
+      runtime: purebasic
+      timeout_s: 120
+    params: {temperature: 0, max_tokens: 2048, reasoning_effort: none}
+    checks:
+      - exec_compile: true
+      - exec_run: {exit_code: 0}
+      - image_exists: {file: out.png}
+      - image_spec:
+          file: out.png
+          canvas: [256, 256]
+          background: "#ffffff"
+          coverage: {min_ratio: 0.08}
+          regions:
+            - {box: [0, 0, 256, 64], max_ratio: 0.02}
+            - {box: [32, 96, 192, 96], min_ratio: 0.05}
+            - {box: [64, 192, 128, 64], min_ratio: 0.15}
+      - regex: '(?is)(?=.*CreateImage\s*\()(?=.*SaveImage\s*\()'
+      - not_contains: '(?i)(OpenWindowedScreen|OpenScreen)'
+
+  - id: voxel-pagoda-html
+    weight: 1.0
+    category: visual
+    type: code
+    prompt: |
+      Schreibe eine einzige vollständige "index.html" mit einem Canvas und
+      Inline-JavaScript, das eine 3D-Voxel-Pagode (Sockel, mindestens 3 Etagen,
+      Dächer) per eigener Projektion auf ein 512x512-Canvas zeichnet.
+
+      Vorgaben:
+      - Alles in einer Datei: HTML, CSS und JavaScript inline.
+      - Keine externen Dateien, keine CDNs, keine Bibliotheken.
+      - Zeichne auf DOMContentLoaded oder direkt beim Laden.
+      - Das Canvas hat eine id oder width/height und die Größe 512x512.
+
+      Gib nur den vollständigen HTML-Code aus, keine Erklärung.
+    prompt_en: |
+      Write a single complete "index.html" with a canvas and inline JavaScript
+      that draws a 3D voxel pagoda (base, at least 3 floors, roofs) onto a
+      512x512 canvas using your own projection.
+
+      Requirements:
+      - Everything in one file: HTML, CSS and JavaScript inline.
+      - No external files, no CDNs, no libraries.
+      - Draw on DOMContentLoaded or directly on load.
+      - The canvas has an id or width/height and is 512x512.
+
+      Output only the complete HTML code, no explanation.
+    params: {temperature: 0, max_tokens: 2048, reasoning_effort: none}
+    checks:
+      - html_page: {require: [canvas, script]}
+      - html_js_syntax: true
+      - voxel_structure: {min_loops: 2, required_tokens: [voxel, pagode]}

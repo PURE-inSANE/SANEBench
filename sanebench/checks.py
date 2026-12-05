@@ -184,6 +184,136 @@ def _image_path_from_ctx(arg, ctx: dict | None) -> Path | None:
 
 
 # --------------------------------------------------------------------------
+# HTML-/Struktur-Checks (nur Antworttext, kein Ausführen von Modellcode)
+# --------------------------------------------------------------------------
+INLINE_SCRIPT_RE = re.compile(
+    r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script\s*>", re.I | re.S)
+
+
+def _check_html_page(text: str, arg) -> dict:
+    """Prüft eine vollständige, eigenständige HTML-Seite: Struktur, Canvas,
+    Inline-Script, keine externen Ressourcen. ``require`` listet zusätzliche
+    Pflichtbestandteile (canvas, script, requestAnimationFrame, …)."""
+    opts = arg if isinstance(arg, dict) else {}
+    lower = text.lower()
+    errors: list[str] = []
+
+    if "<!doctype" not in lower and "<html" not in lower:
+        errors.append("keine vollständige Seite (<!doctype oder <html fehlt)")
+
+    external = [
+        (r"<script\b[^>]*\bsrc\s*=", "externes <script src=…>"),
+        (r"<link\b[^>]*\bhref\s*=", "externes <link href=…>"),
+        (r"https?://", "externe URL"),
+        (r"\bfetch\s*\(", "Netzwerkaufruf fetch(…)"),
+        (r"\bimport\s*\(\s*['\"]https?://", "dynamischer Import einer URL"),
+    ]
+    for pattern, label in external:
+        found = re.search(pattern, text, re.I | re.S)
+        if found:
+            errors.append(f"{label}: {found.group(0)[:60]!r} (keine externen Ressourcen erlaubt)")
+
+    canvas = re.search(r"<canvas\b([^>]*)>", text, re.I | re.S)
+    if not canvas:
+        errors.append("<canvas fehlt")
+    else:
+        attrs = canvas.group(1)
+        has_id = re.search(r"\bid\s*=", attrs, re.I) is not None
+        has_size = bool(re.search(r"\bwidth\s*=", attrs, re.I)
+                        and re.search(r"\bheight\s*=", attrs, re.I))
+        if not has_id and not has_size:
+            errors.append("<canvas ohne id oder width/height")
+
+    inline = [block for block in INLINE_SCRIPT_RE.findall(text) if block.strip()]
+    if not re.search(r"<script\b", text, re.I):
+        errors.append("<script fehlt")
+    elif not inline:
+        errors.append("kein Inline-<script> (nur externe src-Verweise)")
+
+    token_map = {
+        "canvas": r"<canvas\b",
+        "script": r"<script\b",
+        "inline_script": None,
+        "doctype": r"<!doctype",
+        "html": r"<html\b",
+        "requestAnimationFrame": r"requestAnimationFrame\s*\(",
+    }
+    for want in (opts.get("require") or []):
+        key = str(want).strip().lower()
+        if key == "inline_script":
+            if not inline:
+                errors.append("Pflicht 'inline_script' fehlt")
+            continue
+        pattern = token_map.get(key) or re.escape(str(want))
+        if not re.search(pattern, text, re.I | re.S):
+            errors.append(f"Pflichtbestandteil '{want}' fehlt")
+
+    if errors:
+        # Duplikate (z. B. <script fehlt + require script) zusammenfassen.
+        unique = list(dict.fromkeys(errors))
+        return {"check": "html_page", "passed": False, "skipped": False,
+                "detail": "; ".join(unique[:6])}
+    return {"check": "html_page", "passed": True, "skipped": False,
+            "detail": f"{len(inline)} Inline-Script(e), keine externen Ressourcen"}
+
+
+def _check_html_js_syntax(text: str, ok, bad, skip) -> dict:
+    """Extrahiert Inline-<script>-Blöcke und prüft sie mit ``node --check``.
+    Ohne Node: ``skipped``. Es wird nichts ausgeführt, nur die Syntax geprüft."""
+    blocks = [block for block in INLINE_SCRIPT_RE.findall(text) if block.strip()]
+    if not blocks:
+        return bad("kein Inline-<script> gefunden")
+    node = shutil.which("node")
+    if not node:
+        return skip("node nicht gefunden")
+    with tempfile.TemporaryDirectory() as td:
+        for index, block in enumerate(blocks, 1):
+            src = Path(td) / f"inline{index}.js"
+            src.write_text(block, encoding="utf-8")
+            try:
+                proc = subprocess.run([node, "--check", str(src)],
+                                      capture_output=True, text=True, timeout=30,
+                                      errors="replace")
+            except subprocess.TimeoutExpired:
+                return bad("node --check Timeout")
+            except OSError as exc:
+                return skip(f"node nicht ausführbar: {exc}")
+            if proc.returncode != 0:
+                out = (proc.stderr or "") + (proc.stdout or "")
+                lines = [line.strip() for line in out.splitlines() if line.strip()]
+                line = next((ln for ln in lines if "error" in ln.lower()),
+                            lines[0] if lines else "unbekannter Syntaxfehler")
+                return bad(f"JavaScript-Syntaxfehler: {line[:200]}")
+    return ok(f"{len(blocks)} Inline-Script(e) syntaktisch ok")
+
+
+def _check_voxel_structure(text: str, arg, ok, bad) -> dict:
+    """Prüft Pagoden-/Voxel-Strukturmerkmale im Antworttext – bewusst weich,
+    damit Programmierfähigkeit zählt, nicht Stil: Schleifen ODER eine
+    Ebenen-Variable plus geforderte Schlüsselwörter (case-insensitiv)."""
+    opts = arg if isinstance(arg, dict) else {}
+    try:
+        min_loops = int(opts.get("min_loops", 2))
+    except (TypeError, ValueError):
+        min_loops = 2
+    tokens = list(opts.get("required_tokens") or ["voxel"])
+
+    loops = len(re.findall(r"\bfor\b|\.forEach\s*\(", text, re.I))
+    has_layers = bool(re.search(r"\b(layers?|ebenen?|etagen?)\b", text, re.I))
+    lower = text.lower()
+    missing = [str(tok) for tok in tokens if str(tok).lower() not in lower]
+
+    problems: list[str] = []
+    if loops < min_loops and not has_layers:
+        problems.append(f"nur {loops} Schleife(n) (< {min_loops}) und keine layers/ebenen-Variable")
+    if missing:
+        problems.append(f"fehlende Merkmale: {', '.join(missing)}")
+    if problems:
+        return bad("; ".join(problems))
+    return ok(f"{loops} Schleife(n), Merkmale {', '.join(map(str, tokens))}")
+
+
+# --------------------------------------------------------------------------
 # Check-Dispatch
 # --------------------------------------------------------------------------
 def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = None) -> dict:
@@ -387,6 +517,20 @@ def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = Non
         return ok(f"{filename} {width}x{height}, {len(data)} B")
     if name == "image_exists":
         path = _image_path_from_ctx(arg, ctx)
+        # Fallback: Bild wurde als Exec-Artefakt erzeugt (Bytes im Speicher).
+        ex = (ctx or {}).get("exec")
+        files = getattr(ex, "artifact_files", None) or {}
+        if files and (path is None or not path.exists()):
+            wanted = arg.get("file") if isinstance(arg, dict) else arg
+            filename = str(wanted) if wanted else "out.png"
+            data = files.get(filename)
+            if data is None:
+                return bad(f"Artefakt '{filename}' fehlt (erzeugt: {sorted(files)})")
+            if len(data) <= 100:
+                return bad(f"{filename} zu klein: {len(data)} B (min >100)")
+            if data[:8] != b"\x89PNG\r\n\x1a\n":
+                return bad(f"{filename}: keine PNG-Signatur: {data[:8]!r}")
+            return ok(f"{filename}, {len(data)} B, PNG")
         if path is None:
             return skip("kein Bildpfad im Kontext")
         try:
@@ -473,6 +617,14 @@ def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = Non
         value = float(iou)
         detail = f"IoU {value:.3f} ≥ {threshold:.2f}"
         return ok(detail) if value >= threshold else bad(detail)
+    # --- HTML-/Struktur-Checks (arbeiten nur auf dem Antworttext, kein Exec) ---
+    # Bewusst weich: `voxel_structure` prüft Programmier-Merkmale, nicht Stil.
+    if name == "html_page":
+        return _check_html_page(text, arg)
+    if name == "html_js_syntax":
+        return _check_html_js_syntax(text, ok, bad, skip)
+    if name == "voxel_structure":
+        return _check_voxel_structure(text, arg, ok, bad)
     if name == "metrics":
         return {"check": "metrics", "passed": True, "skipped": False,
                 "detail": f"{result.tok_per_s:.1f} tok/s, "

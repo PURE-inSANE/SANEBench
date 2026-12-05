@@ -13,11 +13,22 @@ Spec-Beispiel::
       "shapes": [
         {"type": "circle", "center": [64, 64], "r": 40, "fill": "#ff0000"},
         {"type": "rect", "x": 8, "y": 8, "w": 20, "h": 10, "fill": "#0000ff"}
+      ],
+      "coverage": {"min_ratio": 0.08},
+      "regions": [
+        {"box": [0, 0, 128, 32], "max_ratio": 0.02},
+        {"box": [16, 48, 96, 48], "min_ratio": 0.05}
       ]
     }
 
 Farben werden pro Kanal mit Toleranz verglichen (Default 25). `check_spec`
 liefert eine Liste konkreter Fehlermeldungen; leer bedeutet bestanden.
+
+`coverage`/`regions` arbeiten auf Nicht-Hintergrund-Pixeln: ein Pixel zählt als
+„vom Hintergrund abweichend", wenn mindestens ein Kanal um mehr als die
+Toleranz (Default 12/255, per `pixel_tolerance` überschreibbar) vom
+`background` abweicht. So ist „Bild nicht leer / Motiv vorhanden" prüfbar, ohne
+ein Goldbild zu brauchen.
 """
 from __future__ import annotations
 
@@ -27,6 +38,7 @@ from PIL import Image
 
 DEFAULT_TOLERANCE = 25
 COVERAGE_MIN = 0.6
+NONBG_TOLERANCE = 12
 
 RGB = tuple[int, int, int]
 
@@ -236,6 +248,106 @@ def _check_shapes(img: Image.Image, shapes: Any, spec: dict) -> list[str]:
     return errors
 
 
+def _pixel_data(img: Image.Image) -> tuple[list[RGB], int, int]:
+    """Alle Pixel als RGB-Liste (Zeilen-Major) plus Breite/Höhe."""
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    width, height = img.size
+    raw = img.tobytes()
+    data = [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, len(raw) - 2, 3)]
+    return data, width, height
+
+
+def _nonbg_ratio(data: list[RGB], width: int, height: int, background: RGB,
+                 tolerance: int, box: tuple[int, int, int, int] | None = None) -> tuple[float, int]:
+    """Anteil der Pixel, die vom Hintergrund abweichen – optional nur in ``box``."""
+    if box is None:
+        x0, y0, x1, y1 = 0, 0, width, height
+    else:
+        x, y, w, h = box
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(width, x + w), min(height, y + h)
+    if x1 <= x0 or y1 <= y0:
+        return 0.0, 0
+    total = 0
+    hits = 0
+    for row_index in range(y0, y1):
+        offset = row_index * width
+        for column in range(x0, x1):
+            total += 1
+            if not _matches(data[offset + column], background, tolerance):
+                hits += 1
+    return (hits / total if total else 0.0), total
+
+
+def _coverage_tolerance(spec: dict) -> int:
+    return _tolerance(spec.get("pixel_tolerance"), NONBG_TOLERANCE)
+
+
+def _check_coverage(img: Image.Image, value: Any, spec: dict,
+                    pixels: tuple[list[RGB], int, int]) -> list[str]:
+    if not isinstance(value, dict):
+        return [f"coverage ungültig: {value!r} (erwartet {{min_ratio: …}})"]
+    background = _parse_color(spec.get("background")) or (255, 255, 255)
+    tolerance = _coverage_tolerance(spec)
+    data, width, height = pixels
+    ratio, total = _nonbg_ratio(data, width, height, background, tolerance)
+    if total == 0:
+        return ["Bild hat keine Pixel"]
+    try:
+        if "min_ratio" in value and ratio < float(value["min_ratio"]):
+            return [f"Abdeckung {ratio:.3f} < min {float(value['min_ratio']):g} "
+                    f"(Hintergrund {_fmt(background)}, Toleranz {tolerance})"]
+        if "max_ratio" in value and ratio > float(value["max_ratio"]):
+            return [f"Abdeckung {ratio:.3f} > max {float(value['max_ratio']):g} "
+                    f"(Hintergrund {_fmt(background)}, Toleranz {tolerance})"]
+    except (TypeError, ValueError):
+        return [f"coverage ungültig: {value!r} (min_ratio/max_ratio müssen Zahlen sein)"]
+    return []
+
+
+def _check_regions(img: Image.Image, regions: Any, spec: dict,
+                   pixels: tuple[list[RGB], int, int]) -> list[str]:
+    if regions is None:
+        return []
+    if not isinstance(regions, list):
+        return [f"regions ungültig: {regions!r} (erwartet Liste)"]
+    background = _parse_color(spec.get("background")) or (255, 255, 255)
+    tolerance = _coverage_tolerance(spec)
+    data, width, height = pixels
+    errors: list[str] = []
+    for index, region in enumerate(regions):
+        if not isinstance(region, dict):
+            errors.append(f"Region #{index + 1} ungültig: {region!r} (erwartet Objekt)")
+            continue
+        box = region.get("box")
+        if not isinstance(box, (list, tuple)) or len(box) < 4:
+            errors.append(f"Region #{index + 1}: box ungültig {box!r} (erwartet [x,y,w,h])")
+            continue
+        try:
+            x, y, w, h = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
+        except (TypeError, ValueError):
+            errors.append(f"Region #{index + 1}: box-Zahlen ungültig {box!r}")
+            continue
+        if w <= 0 or h <= 0:
+            errors.append(f"Region [{x},{y},{w},{h}]: w/h müssen > 0 sein")
+            continue
+        ratio, total = _nonbg_ratio(data, width, height, background, tolerance, (x, y, w, h))
+        if total == 0:
+            errors.append(f"Region [{x},{y},{w},{h}]: liegt außerhalb des Bildes ({width}x{height})")
+            continue
+        try:
+            minimum = region.get("min_ratio")
+            maximum = region.get("max_ratio")
+            if minimum is not None and ratio < float(minimum):
+                errors.append(f"Region [{x},{y},{w},{h}]: {ratio:.3f} < min {float(minimum):g}")
+            elif maximum is not None and ratio > float(maximum):
+                errors.append(f"Region [{x},{y},{w},{h}]: {ratio:.3f} > max {float(maximum):g}")
+        except (TypeError, ValueError):
+            errors.append(f"Region [{x},{y},{w},{h}]: min_ratio/max_ratio müssen Zahlen sein")
+    return errors
+
+
 def check_spec(img: Image.Image, spec: dict) -> list[str]:
     """Prüft ein Pillow-Bild gegen eine Spec. Leere Liste = bestanden."""
     if not isinstance(spec, dict):
@@ -249,4 +361,9 @@ def check_spec(img: Image.Image, spec: dict) -> list[str]:
         errors.extend(_check_background(img, spec))
     errors.extend(_check_probes(img, spec.get("probes"), spec))
     errors.extend(_check_shapes(img, spec.get("shapes"), spec))
+    if "coverage" in spec or spec.get("regions") is not None:
+        pixels = _pixel_data(img)
+        if "coverage" in spec:
+            errors.extend(_check_coverage(img, spec.get("coverage"), spec, pixels))
+        errors.extend(_check_regions(img, spec.get("regions"), spec, pixels))
     return errors
