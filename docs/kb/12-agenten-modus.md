@@ -228,3 +228,28 @@ keine Suite. `run.json` ist die einzige Quelle für Dauer, Tokens und Artefakte.
 
 Wichtig: Die Einschraenkung gilt fuer **neue** Subagenten-Sessions. Laufende Sessions
 behalten ihre geladenen Regeln; im Zweifel `/reload` oder `opencode service restart`.
+
+### Output-Limit: ja, aber taskgerecht
+
+Ein Output-Limit ist sinnvoll (Schutz vor endloser Generierung und sehr langen Turns), aber
+zu knapp bemessen bricht genau die Agentic-Aufgaben:
+
+```
+The tool call was not executed because the output token limit (stop reason: length)
+was reached before you could complete the arguments.
+```
+
+Ursache: Das Modell muss Reasoning, Tool-Aufruf und die kompletten Argumente (z. B. eine
+PB-Datei als JSON-String) in **einem** Turn ausgeben. Ist `max_tokens` vorher erreicht, ist
+der Tool-Call unvollstaendig und wird verworfen.
+
+| Stelle | Wert | Begruendung |
+|---|---|---|
+| OpenCode-Provider `limit.output` | **8192** (vorher 4096) | Code + Reasoning + Tool-Argumente in einem Turn |
+| Kontextlimit | 131072 (unveraendert) | Output zaehlt in den Kontext, keine Erhoehung noetig |
+| Runner `agentic.py` Default | **4096** je Chat-Aufruf | reine Textantworten ohne Tool-JSON |
+| Item `voxel-pagoda-agentic` | `max_tokens: 6000` | vollstaendiges PB-Programm in der Integration |
+
+Zusaetzlich bleiben die Worker-Antworten klein (~120 Zeilen je Baustein); dann reicht das
+Limit zuverlaessig. Ein hoeheres Limit kostet nur dann Zeit, wenn das Modell es ausschoepft –
+EOS beendet frueher.
