@@ -127,7 +127,7 @@ Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 | `german` | suites/german.yaml | Sprachtreue, Fachbegriffe, Orthografie |
 | `knowledge` | suites/knowledge.yaml | Fakten, Kalibrierung, Verweigerung statt Halluzination |
 | `performance` | suites/performance.yaml | TTFT, tok/s, Prefill, Speicher |
-| `visual` | suites/visual_diffusion.yaml | Bild-Track: `image_exists`/`image_similarity`; ohne Bild-Backend `skipped` |
+| `visual` | suites/visual_diffusion.yaml + visual_3d.yaml | Bild-Track (`image_exists`/`image_similarity`) und 3D-Silhouette (`silhouette_iou`); ohne Backend/Grafik `skipped` |
 
 ## Hinweise
 
@@ -138,3 +138,6 @@ Details: [docs/plan/roadmap.md](docs/plan/roadmap.md)
 - Der Bild-Track (`suites/visual_diffusion.yaml`, Kategorie `visual`) prüft zuerst das
   Diffusions-Backend. Fehlt es, werden alle Bild-Items als `skipped` (`kein Bild-Backend`)
   ausgewiesen statt als Fehlschlag.
+- Der 3D-Silhouettentest (`suites/visual_3d.yaml`, ebenfalls Kategorie `visual`) braucht
+  einen echten OpenGL-/Ogre-Kontext. Auf headless-Systemen wird er mit Grund `headless`
+  übersprungen, nicht als Modellfehler gewertet.

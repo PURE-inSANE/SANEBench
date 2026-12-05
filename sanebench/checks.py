@@ -444,6 +444,35 @@ def run_check(spec: dict, result: ChatResult, test: dict, ctx: dict | None = Non
             return skip("keine Vergleichskennzahl")
         detail = f"{label} ≥ {threshold:.2f} ({similarity.get('method')})"
         return ok(detail) if value >= threshold else bad(detail)
+    if name == "silhouette_iou":
+        opts = arg if isinstance(arg, dict) else {}
+        try:
+            threshold = float(opts.get("min_iou",
+                                       arg if isinstance(arg, (int, float)) else 0.8))
+        except (TypeError, ValueError):
+            threshold = 0.8
+        path = _image_path_from_ctx(opts, ctx)
+        reference = ((ctx or {}).get("reference")
+                     or (ctx or {}).get("silhouette_reference"))
+        if not reference:
+            return skip("keine Referenz")
+        reference = Path(reference)
+        if not reference.exists():
+            return skip(f"Referenz fehlt: {reference}")
+        if path is None or not path.exists():
+            return bad("erzeugtes Bild fehlt")
+        similarity = (ctx or {}).get("silhouette_similarity")
+        if not similarity or similarity.get("iou") is None:
+            from . import threed
+            similarity = threed.silhouette_similarity(path, reference)
+        if similarity.get("error"):
+            return skip(f"Vergleich nicht möglich: {similarity['error']}")
+        iou = similarity.get("iou")
+        if iou is None:
+            return skip("keine IoU berechnet")
+        value = float(iou)
+        detail = f"IoU {value:.3f} ≥ {threshold:.2f}"
+        return ok(detail) if value >= threshold else bad(detail)
     if name == "metrics":
         return {"check": "metrics", "passed": True, "skipped": False,
                 "detail": f"{result.tok_per_s:.1f} tok/s, "

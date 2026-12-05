@@ -33,6 +33,12 @@ SUITE_FILES = {
     "visual": "visual_diffusion.yaml",
 }
 
+# Zusätzliche Dateien, die in dieselbe Kategorie einsortiert werden.
+# So bleibt `visual` eine Kategorie, enthält aber Bild- und 3D-Items.
+SUITE_EXTRA_FILES = {
+    "visual": ("visual_3d.yaml",),
+}
+
 # Auflösung der Profil-Sets für `run --profile`
 RUN_PROFILES = {
     "quick": {"categories": ["instruction-format", "coding"], "limit_per_suite": 2, "canary": 0},
@@ -56,7 +62,20 @@ def load_profiles() -> dict:
 
 def load_suite(category: str) -> dict:
     name = SUITE_FILES[category]
-    return load_yaml(SUITES_DIR / name)
+    data = load_yaml(SUITES_DIR / name) or {}
+    extra = SUITE_EXTRA_FILES.get(category) or ()
+    if extra:
+        merged = dict(data)
+        tests = list(data.get("tests") or [])
+        for extra_name in extra:
+            path = SUITES_DIR / extra_name
+            if not path.exists():
+                continue
+            sub = load_yaml(path) or {}
+            tests.extend(sub.get("tests") or [])
+        merged["tests"] = tests
+        return merged
+    return data
 
 
 def all_categories() -> list[str]:

@@ -26,7 +26,7 @@ Stand 2026-12-05: **103 Unit-Tests grün**, CLI-Smoke über alle Befehle, UI-API
 | 1 Fundament (Store, Hashes, pass^k, CI, replay) | fertig |
 | 2 Executor (compile/run/stdout, Artefakte, Loop, guided) | fertig |
 | 3 Autotune + Dauerprognose | fertig |
-| 4 Visuell 2D (`image_spec`, Pillow, spec.json) | fertig; 3D offen |
+| 4 Visuell 2D (`image_spec`, Pillow, spec.json) | fertig; 3D-Silhouette (4b) umgesetzt, headless `skipped` |
 | 5 GUI Stufe 1 (Läufe, Filter, Drilldown) | fertig |
 | 6 Publish/Verify (Bundles, Checksums) | Kern fertig; Leaderboard offen |
 | 8 GUI Stufe 2 (Setup, Autotune, Publish, API) | fertig |

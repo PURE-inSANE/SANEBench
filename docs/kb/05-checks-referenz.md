@@ -52,6 +52,7 @@ tests:
 | `image_spec` | Spec-Dict inkl. `file` | PNG-Artefakt erfüllt Canvas/Hintergrund/Proben/Formen; Pillow fehlt → `skipped` |
 | `image_exists` | `true` (Pfad aus Kontext) | Datei existiert, > 100 Bytes, gültige PNG-Signatur |
 | `image_similarity` | `{min_ssim: 0.85}` | Ähnlichkeit zur `reference` ≥ Schwelle; ohne Referenz `skipped` |
+| `silhouette_iou` | `{min_iou: 0.8}` | IoU der 3D-Silhouetten zur `reference` ≥ Schwelle; ohne Referenz `skipped` |
 | `metrics` | `true` | immer „bestanden", liefert nur Messwerte ins Detail |
 
 ## Unterstütztes JSON-Schema (Teilmenge)

@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, energy, hashes, images, judge as judgemod, store
+from . import config, energy, hashes, images, judge as judgemod, store, threed
 from . import exec as execmod
 from .checks import run_checks
 from .stats import compare_outputs, pass_flags, weighted_mean, wilson_interval
@@ -232,6 +232,40 @@ def _run_image_attempt(studio: Studio, test: dict, category: str, attempt: int,
     }
 
 
+def _run_3d_attempt(studio: Studio, test: dict, category: str, attempt: int,
+                    workdir: Path | None) -> dict:
+    """3D-Item über den Silhouetten-Pfad; ohne Grafik sauber als skipped."""
+    started = time.time()
+    target = Path(workdir) if workdir else (config.RESULTS_DIR / "_artifacts_tmp")
+    outcome = threed.run_3d_item(studio, test, target)
+    skipped = bool(outcome.get("skipped"))
+    if skipped:
+        reason = outcome.get("reason") or "headless"
+        checks = [{"check": "threed", "passed": False, "skipped": True,
+                   "detail": reason}]
+        score = None
+        error = None
+    else:
+        checks = outcome.get("checks") or []
+        scored = [c for c in checks if not c["skipped"]]
+        passed = [c for c in scored if c["passed"]]
+        score = (len(passed) / len(scored)) if scored else None
+        error = outcome.get("error")
+    return {
+        "attempt": attempt,
+        "response": ChatResult().to_dict(),
+        "checks": checks,
+        "exec": None,
+        "rounds": 0,
+        "score": score,
+        "error": error,
+        "duration_s": round(time.time() - started, 2),
+        "skipped": skipped,
+        "silhouette": outcome.get("silhouette"),
+        "render": outcome.get("render"),
+    }
+
+
 def _skipped_image_test(test: dict, category: str, repeats: int, reason: str) -> dict:
     """Ergebnis für ein Bild-Item, wenn das Backend fehlt (Status skipped)."""
     attempts = []
@@ -264,6 +298,8 @@ def _skipped_image_test(test: dict, category: str, repeats: int, reason: str) ->
 
 def run_attempt(studio: Studio, model: str, test: dict, category: str, attempt: int,
                 workdir: Path | None = None) -> dict:
+    if threed.is_3d_item(test):
+        return _run_3d_attempt(studio, test, category, attempt, workdir)
     if category == "visual" or test.get("type") == "image":
         return _run_image_attempt(studio, test, category, attempt, workdir)
     messages = []
@@ -590,12 +626,19 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
 
     tests = collect_tests(categories, limit, test_ids, extensions)
     image_state: dict | None = None
-    visual_items = [t for c, t in tests if c == "visual"]
+    visual_items = [t for c, t in tests
+                    if c == "visual" and not threed.is_3d_item(t)]
+    threed_items = [t for c, t in tests if threed.is_3d_item(t)]
     if visual_items:
         image_state = images.image_backend_available(studio)
         if not image_state.get("available"):
             progress(f"Bild-Track: {len(visual_items)} Items skipped "
                      f"(kein Bild-Backend: {image_state.get('reason')})")
+    if threed_items:
+        graphics_state = threed.graphics_available()
+        if not graphics_state.get("available"):
+            progress(f"3D-Track: {len(threed_items)} Items skipped "
+                     f"(headless: {graphics_state.get('detail') or graphics_state.get('reason')})")
     if extensions:
         # Extensions sind nicht Teil des Core-Scores; Versionen werden im
         # Manifest des Laufs festgehalten.
@@ -613,7 +656,8 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
     try:
         for i, (cat, test) in enumerate(tests, 1):
             test["_model_info"] = model_info
-            if cat == "visual" and image_state is not None \
+            if cat == "visual" and not threed.is_3d_item(test) \
+                    and image_state is not None \
                     and not image_state.get("available"):
                 res = _skipped_image_test(test, cat, max(1, repeats), "kein Bild-Backend")
                 run_obj.results.append(res)

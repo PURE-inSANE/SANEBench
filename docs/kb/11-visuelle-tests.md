@@ -1,6 +1,6 @@
 # 11 – Visuelle Tests (2D/3D mit Bordmitteln)
 
-Stand 2026-12-05 · Status: **Paket 2 umgesetzt, Bild-Track vorbereitet** (Umsetzung siehe `docs/plan/roadmap.md`)
+Stand 2026-12-05 · Status: **Paket 2 umgesetzt, Bild-Track vorbereitet, 3D (4b) headless-fähig** (Umsetzung siehe `docs/plan/roadmap.md`)
 
 Ziel: Prüfen, ob generierter Grafik-Code **wirkt** – nicht nur, ob er kompiliert. Nur mit
 PureBasic-Bordmitteln (VectorDrawing, Ogre), damit jeder User die Tests ohne Zusatzsoftware fahren
@@ -59,6 +59,26 @@ nur Hashes und Größen). Fehlt Pillow, ist der Check `skipped("Pillow fehlt")`;
   Kamera-Positionen (funktionaler Anteil).
 - Headless-Server: `skipped` (Grafikkontext fehlt), nie `fail`.
 - Ogre-Versionen erzeugen unterschiedliche Kanten → keine Pixelvergleiche, nur Grobmerkmale.
+
+### 3.1 Status Paket 4b: umgesetzt, headless `skipped`
+
+- `sanebench/threed.py`
+  - `graphics_available()` prüft `DISPLAY` (Linux) bzw. `opengl32.dll` + interaktive
+    `SESSIONNAME` (Windows) und ob `moderngl`/`pyglet`/`glfw` importierbar sind. Jede
+    Exception oder ein fehlender Kontext ergibt `{"available": False, "reason": "headless"}`.
+  - `render_silhouette()` rendert orthografische Ansichten (`front`/`side`/`top`) aus einem
+    OBJ-Mesh. Ohne Grafik-Kontext: `{"ok": False, "skipped": True, "reason": "headless"}`.
+  - `silhouette_similarity()` berechnet die IoU der Binärmasken (Pixel != Hintergrund) über
+    Pillow; `images.compare_images` dient als Vorprüfung. Fehlende Dateien liefern
+    `method: "none"` mit `error`, keine Exception.
+  - `run_3d_item()` findet/erzeugt ein Mesh, rendert und wertet die Checks aus. Headless
+    endet es sofort als `skipped` mit Grund `headless`.
+- Check `silhouette_iou` (`min_iou`, Default 0.8): ohne Referenz `skipped`, bei identischer
+  Silhouette `pass`, bei abweichender `fail`.
+- Suite: `suites/visual_3d.yaml` (Item `visual-3d-wuerfel-100`, Kategorie `visual`), wird in
+  die bestehende `visual`-Kategorie einsortiert. Die Referenz ist zunächst leer.
+- In dieser Umgebung (headless, keine Renderer-Module) läuft der Test bewusst nur bis
+  `skipped: headless`; ein echter Grafik-Lauf ist nicht Teil der CI.
 
 ## 4. Die Spezifikation ist die Wahrheit, das Goldbild die zweite Meinung
 

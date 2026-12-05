@@ -1,0 +1,20 @@
+name: visual_3d
+description: >
+  3D-Silhouettentest (Roadmap-Paket 4b). Benötigt einen echten Ogre-/OpenGL-
+  Kontext. Ohne Grafik (headless, Dienste-Session oder kein Renderer-Modul)
+  wird das Item als `skipped` mit Grund `headless` gemeldet – nie als
+  Modellfehler. Die Referenz bleibt zunächst leer; `silhouette_iou` ist dann
+  ebenfalls `skipped`.
+category: visual
+tests:
+  - id: visual-3d-wuerfel-100
+    category: visual
+    type: "3d"
+    prompt: |
+      Erzeuge einen Würfel mit Kantenlänge 100 als Mesh im OBJ-Format.
+      Zentrum im Ursprung, Kanten parallel zu den Achsen. Nur das Mesh,
+      keine Erklärung.
+    views: [front, side, top]
+    reference: ""
+    checks:
+      - silhouette_iou: {min_iou: 0.8}
