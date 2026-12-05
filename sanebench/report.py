@@ -64,6 +64,18 @@ def build_markdown(summary: dict) -> str:
     lines.append("")
     lines.append(f"- **Modell:** `{summary['model']}`")
     lines.append(f"- **Start:** {meta.get('started', '')}")
+    elapsed = meta.get("elapsed_s")
+    usage = agg.get("usage") if isinstance(agg.get("usage"), dict) else {}
+    total_tokens = usage.get("total_tokens")
+    if elapsed is not None or total_tokens is not None:
+        parts = []
+        if elapsed is not None:
+            parts.append(f"**Dauer:** {float(elapsed):.1f} s")
+        if total_tokens is not None:
+            parts.append(f"**Tokens:** {int(total_tokens)} "
+                         f"({int(usage.get('prompt_tokens') or 0)} + "
+                         f"{int(usage.get('completion_tokens') or 0)})")
+        lines.append("- " + " | ".join(parts))
     canary = meta.get("canary") or {}
     if canary:
         if canary.get("deterministic", True):
@@ -120,13 +132,18 @@ def build_markdown(summary: dict) -> str:
     soft = summary.get("soft") or {}
     soft_items = soft.get("items") or {}
     if soft_items:
-        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | soft | Checks |")
-        lines.append("|---|---|---:|---:|---:|---:|---|---|")
+        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Tok | Dauer | soft | Checks |")
+        lines.append("|---|---|---:|---:|---:|---:|---:|---:|---|---|")
     else:
-        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Checks |")
-        lines.append("|---|---|---:|---:|---:|---:|---|")
+        lines.append("| Kategorie | Test | pass@1 | pass^k | tok/s | TTFT | Tok | Dauer | Checks |")
+        lines.append("|---|---|---:|---:|---:|---:|---:|---:|---|")
     for r in summary.get("results", []):
         ttft = r.get("ttft_s")
+        item_usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
+        tok = item_usage.get("completion_tokens")
+        tok_text = "–" if tok is None else str(int(tok))
+        latency = r.get("latency_s")
+        dauer_text = "–" if latency is None else f"{float(latency):.1f}"
         checks = ", ".join(
             f"{'✓' if c['passed'] else ('–' if c['skipped'] else '✗')} {c['check']}"
             for c in r.get("checks", [])
@@ -135,14 +152,14 @@ def build_markdown(summary: dict) -> str:
             lines.append(
                 f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | "
                 f"{_fmt_pct(r.get('pass_k'))} | {r.get('tok_per_s', 0) or 0:.1f} | "
-                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | "
+                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {tok_text} | {dauer_text} | "
                 f"{soft_cell(soft_items.get(r['id'], {}))} | {checks} |"
             )
         else:
             lines.append(
                 f"| {r['category']} | {r['id']} | {_fmt_pct(r.get('score'))} | "
                 f"{_fmt_pct(r.get('pass_k'))} | {r.get('tok_per_s', 0) or 0:.1f} | "
-                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {checks} |"
+                f"{'–' if ttft is None else f'{ttft*1000:.0f} ms'} | {tok_text} | {dauer_text} | {checks} |"
             )
     if soft_items:
         lines.append("")
@@ -258,6 +275,14 @@ const cards = [
   ['tok/s (Ø)', (DATA.results.reduce((a,r)=>a+(r.tok_per_s||0),0) / Math.max(1, DATA.results.length)).toFixed(1)],
   ['Offload', `${inf.gpu_memory_mode || '?'} · MoE ${inf.n_cpu_moe ?? '?'}`],
 ];
+const elapsed = (DATA.meta.elapsed_s !== null && DATA.meta.elapsed_s !== undefined)
+  ? DATA.meta.elapsed_s
+  : ((DATA.aggregate || {}).latency_s ?? null);
+if (elapsed !== null && elapsed !== undefined)
+  cards.push(['Dauer (s)', Number(elapsed).toFixed(1)]);
+const totalTokens = (((DATA.aggregate || {}).usage) || {}).total_tokens;
+if (totalTokens !== null && totalTokens !== undefined)
+  cards.push(['Tokens', Number(totalTokens).toLocaleString('de-DE')]);
 if (en.available) {
   cards.push(['Energie netto', `${en.net_w ?? '–'} W`]);
   if (en.wh_per_1k_tokens !== null && en.wh_per_1k_tokens !== undefined)

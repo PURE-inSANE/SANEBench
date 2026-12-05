@@ -552,6 +552,34 @@ def run_test(studio: Studio, model: str, test: dict, category: str, repeats: int
     return test_result
 
 
+def _usage_int(usage: dict, key: str) -> int:
+    """Tokenzahl aus ``usage``; fehlende oder unbrauchbare Werte ergeben 0."""
+    try:
+        value = int(usage.get(key) or 0)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, value)
+
+
+def _attempt_usage(attempt: dict) -> dict:
+    """``usage`` eines Attempts, egal ob roh (``response``) oder flach."""
+    response = attempt.get("response")
+    if isinstance(response, dict):
+        usage = response.get("usage")
+    else:
+        usage = attempt.get("usage")
+    return usage if isinstance(usage, dict) else {}
+
+
+def _attempt_latency(attempt: dict) -> float:
+    response = attempt.get("response")
+    value = (response.get("latency_s") if isinstance(response, dict)
+             else attempt.get("latency_s"))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return max(0.0, float(value))
+
+
 def aggregate(results: list[dict]) -> dict:
     cats: dict[str, dict] = {}
     for r in results:
@@ -587,6 +615,21 @@ def aggregate(results: list[dict]) -> dict:
     overall_pk = weighted_mean(all_pk)
     ci = wilson_interval(passed_items, scored_items)
 
+    usage_totals = {"prompt_tokens": 0, "completion_tokens": 0,
+                    "total_tokens": 0, "reasoning_tokens": 0}
+    latency_total = 0.0
+    for r in results:
+        for attempt in r.get("attempts") or []:
+            usage = _attempt_usage(attempt)
+            prompt = _usage_int(usage, "prompt_tokens")
+            completion = _usage_int(usage, "completion_tokens")
+            total = _usage_int(usage, "total_tokens")
+            usage_totals["prompt_tokens"] += prompt
+            usage_totals["completion_tokens"] += completion
+            usage_totals["total_tokens"] += total if total else prompt + completion
+            usage_totals["reasoning_tokens"] += _usage_int(usage, "reasoning_tokens")
+            latency_total += _attempt_latency(attempt)
+
     return {
         "categories": cats,
         "overall": None if overall is None else round(overall, 4),
@@ -596,6 +639,12 @@ def aggregate(results: list[dict]) -> dict:
         "tests": len(results),
         "scored": scored_items,
         "errors": sum(1 for r in results if any(a["error"] for a in r["attempts"])),
+        # Summen nur über Test-Attempts; Canary-/Judge-Aufrufe fehlen hier,
+        # ihre Dauer steckt in meta.elapsed_s.
+        "usage": usage_totals,
+        "latency_s": round(latency_total, 3),
+        "tokens_per_s": (round(usage_totals["completion_tokens"] / latency_total, 2)
+                         if latency_total > 0 else None),
     }
 
 
@@ -727,6 +776,7 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
         extensions: list[dict] | None = None,
         judge_mode: str = "off", judge_samples: int = 3,
         judge_model: str | None = None) -> TestRun:
+    started = time.perf_counter()
     if item_lang not in ("de", "en"):
         raise SystemExit(f"Unbekannte Item-Sprache: {item_lang}")
     if judge_mode not in ("off", "local", "cloud", "both"):
@@ -915,7 +965,10 @@ def run(model: str, categories: list[str] | None = None, limit: int | None = Non
                          items=len(run_obj.soft.get("items") or {}),
                          model=run_obj.soft.get("model"))
 
-    run_handle.event("run_end", tests=len(run_obj.results))
+    run_obj.meta["elapsed_s"] = round(time.perf_counter() - started, 3)
+    run_obj.meta["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    run_handle.event("run_end", tests=len(run_obj.results),
+                     elapsed_s=run_obj.meta["elapsed_s"])
     return run_obj
 
 

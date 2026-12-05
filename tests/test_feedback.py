@@ -20,7 +20,9 @@ class FeedbackTestCase(unittest.TestCase):
         con = store.connect()
         try:
             con.execute(
-                "INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO runs (id, created_at, model, suite_hash, "
+                "config_fp, hardware_fp, overall, pass1, pass_k, repeats, tests, "
+                "errors, meta_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (run_id, "2026-12-05T10:00:00", model, "", "", "", 0.0, 0.0,
                  0.0, 1, len(scores), 0, "{}"),
             )

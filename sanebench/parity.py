@@ -89,6 +89,11 @@ def _item_score(entry: dict) -> float | None:
 
 
 def _total_tokens(summary: dict) -> int | None:
+    aggregate = summary.get("aggregate") or {}
+    usage = aggregate.get("usage") if isinstance(aggregate.get("usage"), dict) else {}
+    value = _number(usage.get("total_tokens"))
+    if value is not None:
+        return int(value)
     total = 0
     found = False
     for entry in summary.get("results") or []:

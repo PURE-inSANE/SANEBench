@@ -80,6 +80,8 @@ python -m venv .venv
 ```
 
 Ergebnisse landen in `results/<run-id>/` (`raw/`, `summary.json`, `report.md`, `dashboard.html`).
+Jeder Lauf führt seine Dauer (`meta.elapsed_s`) und die Token-Summen (`aggregate.usage`) in
+`summary.json`; der SQLite-Index (`results/index.db`, Tabelle `runs`) speichert dieselben Werte.
 
 `--lang` steuert ausschließlich die UI-Texte. `run --item-lang en` wählt dagegen englische
 Prompt-Varianten (`prompt_en` in den Suite-Dateien); Item-IDs, Checks und Kategorien bleiben

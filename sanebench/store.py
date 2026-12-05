@@ -28,7 +28,11 @@ CREATE TABLE IF NOT EXISTS runs (
     repeats INTEGER,
     tests INTEGER,
     errors INTEGER,
-    meta_json TEXT
+    meta_json TEXT,
+    elapsed_s REAL,
+    total_tokens INTEGER,
+    prompt_tokens INTEGER,
+    completion_tokens INTEGER
 );
 CREATE TABLE IF NOT EXISTS attempts (
     run_id TEXT, item_id TEXT, category TEXT, attempt INTEGER,
@@ -55,16 +59,33 @@ CREATE INDEX IF NOT EXISTS idx_feedback_ext ON feedback(ext_id);
 
 VALID_VOTES = ("useful", "useless", "broken", "unfair")
 
+#: Lauf-Metriken, die auch in bestehenden Datenbanken nachgezogen werden.
+RUN_METRIC_COLUMNS = (
+    ("elapsed_s", "REAL"),
+    ("total_tokens", "INTEGER"),
+    ("prompt_tokens", "INTEGER"),
+    ("completion_tokens", "INTEGER"),
+)
+
 
 def db_path() -> Path:
     config.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     return config.RESULTS_DIR / "index.db"
 
 
+def _migrate(con: sqlite3.Connection) -> None:
+    """Ergänzt fehlende Spalten idempotent (auch für alte Index-Dateien)."""
+    existing = {row[1] for row in con.execute("PRAGMA table_info(runs)")}
+    for name, sql_type in RUN_METRIC_COLUMNS:
+        if name not in existing:
+            con.execute(f"ALTER TABLE runs ADD COLUMN {name} {sql_type}")
+
+
 def connect() -> sqlite3.Connection:
     con = sqlite3.connect(db_path())
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
+    _migrate(con)
     return con
 
 
@@ -96,8 +117,12 @@ class RunStore:
         try:
             agg = summary.get("aggregate", {})
             meta = summary.get("meta", {})
+            usage = agg.get("usage") if isinstance(agg.get("usage"), dict) else {}
             con.execute(
-                "INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO runs (id, created_at, model, suite_hash, "
+                "config_fp, hardware_fp, overall, pass1, pass_k, repeats, tests, errors, "
+                "meta_json, elapsed_s, total_tokens, prompt_tokens, completion_tokens) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     summary["run_id"], meta.get("started", ""), summary["model"],
                     meta.get("suite_hash", ""), meta.get("config_fp", ""),
@@ -105,6 +130,8 @@ class RunStore:
                     agg.get("pass1"), agg.get("pass_k"),
                     meta.get("repeats", 1), agg.get("tests", 0), agg.get("errors", 0),
                     json.dumps(meta, ensure_ascii=False),
+                    meta.get("elapsed_s"), usage.get("total_tokens"),
+                    usage.get("prompt_tokens"), usage.get("completion_tokens"),
                 ),
             )
             con.execute("DELETE FROM attempts WHERE run_id = ?", (summary["run_id"],))

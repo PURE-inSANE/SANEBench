@@ -88,7 +88,27 @@ nicht das Modell: Prompting, Tool-Loop, Fehlerbehandlung.
 - nicht deterministisch, teuer (mehrere Tool-Runden), nicht leaderboard-fähig
 - Nutzen: erklärt, warum dasselbe Modell „im Agenten besser" wirkt
 
-## 5. Einordnung
+## 5. Dauer und Tokens
+
+Jeder Lauf protokolliert seine Kosten auf zwei Ebenen:
+
+| Feld | Bedeutung |
+|---|---|
+| `meta.elapsed_s` | Wall-Clock des gesamten Laufs in Sekunden (Setup, Checks, Canary, Judge) |
+| `meta.finished` | lokaler ISO-Zeitstempel am Laufende (gleiches Format wie `meta.started`) |
+| `aggregate.usage.prompt_tokens` | Summe der Prompt-Tokens aller Test-Attempts |
+| `aggregate.usage.completion_tokens` | Summe der Completion-Tokens aller Test-Attempts |
+| `aggregate.usage.total_tokens` | Summe der Gesamt-Tokens aller Test-Attempts |
+| `aggregate.usage.reasoning_tokens` | Summe der Reasoning-Tokens aller Test-Attempts |
+| `aggregate.latency_s` | Summe der `latency_s` aller Test-Attempts |
+| `aggregate.tokens_per_s` | `completion_tokens / latency_s`; `null`, wenn `latency_s == 0` |
+
+Fehlende Usage-Werte zählen als `0`, es wird nichts geschätzt. Die Item-Summen enthalten **nur
+Test-Attempts**: Canary- und Judge-Aufrufe tragen keine Tokens bei, ihre Laufzeit steckt aber in
+`meta.elapsed_s`. Der SQLite-Index führt dieselben Werte in `runs` (`elapsed_s`, `total_tokens`,
+`prompt_tokens`, `completion_tokens`); die Migration ergänzt fehlende Spalten idempotent.
+
+## 6. Einordnung
 
 | Kennzahl | Härte | Leaderboard |
 |---|---|---|

@@ -184,6 +184,7 @@ def collect_entries(results_dir: Path) -> list[dict]:
             meta.get("energy") if isinstance(meta.get("energy"), dict) else None,
             summary.get("energy") if isinstance(summary.get("energy"), dict) else None,
         )
+        usage = agg.get("usage") if isinstance(agg.get("usage"), dict) else None
 
         entries.append({
             "run_id": str(run_id),
@@ -198,6 +199,9 @@ def collect_entries(results_dir: Path) -> list[dict]:
             "trust": trust,
             "reproduction": reproduction,
             "energy": energy,
+            "elapsed_s": _number(_pick(meta.get("elapsed_s"), summary.get("elapsed_s"))),
+            "tokens": _number(_pick(usage.get("total_tokens") if usage else None,
+                                    agg.get("tokens"), summary.get("tokens"))),
             "backend": _backend(_pick(
                 meta.get("backend"), summary.get("backend"), manifest.get("backend"),
                 (meta.get("inference") or {}).get("backend") if isinstance(
@@ -309,9 +313,21 @@ def _energy_text(energy) -> str:
     return f"{float(value):.2f} Wh/1k"
 
 
+def _time_tokens_text(entry: dict) -> str:
+    """Kompakte Spalte ``Zeit/Tokens``; fehlende Werte bleiben ``–``."""
+    parts = []
+    elapsed = entry.get("elapsed_s")
+    if elapsed is not None:
+        parts.append(f"{float(elapsed):.1f} s")
+    tokens = entry.get("tokens")
+    if tokens is not None:
+        parts.append(f"{float(tokens):,.0f} Tok".replace(",", "."))
+    return " · ".join(parts) if parts else "–"
+
+
 def _rows(entries: list[dict]) -> str:
     if not entries:
-        return '<tr><td colspan="11" class="empty">Keine Läufe gefunden.</td></tr>'
+        return '<tr><td colspan="12" class="empty">Keine Läufe gefunden.</td></tr>'
     rows = []
     for index, entry in enumerate(entries, start=1):
         trust = entry.get("trust")
@@ -331,6 +347,7 @@ def _rows(entries: list[dict]) -> str:
             f'<td>{_e(entry.get("backend") or "–")}</td>',
             f'<td>{_ext_text(entry.get("extensions"))}</td>',
             f'<td class="num">{_energy_text(entry.get("energy"))}</td>',
+            f'<td class="num">{_e(_time_tokens_text(entry))}</td>',
             f'<td class="muted">{_e(entry.get("timestamp") or "–")}</td>',
         ]
         rows.append(
@@ -364,7 +381,7 @@ def render_html(payload: dict) -> str:
 <table id="lb"><thead><tr>
 <th class="num">Rang</th><th>Modell</th><th class="num">Score</th><th class="num">pass^k</th>
 <th class="num">95 %-CI</th><th>Trust</th><th>Reproduktion</th><th>Backend</th>
-<th>Extensions</th><th class="num">Energie</th><th>Zeit</th>
+<th>Extensions</th><th class="num">Energie</th><th class="num">Zeit/Tokens</th><th>Zeit</th>
 </tr></thead><tbody>
 {_rows(entries)}
 </tbody></table>
