@@ -43,6 +43,10 @@ td.num,th.num{text-align:right}
 .p-bad{background:rgba(255,107,107,.15);color:var(--bad)}
 .badge-warn{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;font-size:11px;
 font-weight:700;background:rgba(255,107,107,.18);color:var(--bad)}
+.env{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;
+border:1px solid var(--line)}
+.env-open{background:rgba(106,169,255,.14);color:var(--acc)}
+.env-hold{background:rgba(154,163,178,.12);color:var(--dim)}
 code{color:#b9c7e6}.muted{color:var(--dim);font-size:12px}
 .empty{padding:22px;color:var(--dim)}
 footer{margin-top:18px;color:var(--dim);font-size:12px}
@@ -185,6 +189,14 @@ def collect_entries(results_dir: Path) -> list[dict]:
             summary.get("energy") if isinstance(summary.get("energy"), dict) else None,
         )
         usage = agg.get("usage") if isinstance(agg.get("usage"), dict) else None
+        environment_mode = _pick(meta.get("environment_mode"),
+                                 summary.get("environment_mode"),
+                                 manifest.get("environment_mode"))
+        environment_shared = bool(
+            environment_mode == "details"
+            and _pick(meta.get("environment_shared_hash"),
+                      summary.get("environment_shared_hash"),
+                      manifest.get("environment_shared_hash")))
 
         entries.append({
             "run_id": str(run_id),
@@ -208,6 +220,8 @@ def collect_entries(results_dir: Path) -> list[dict]:
                     meta.get("inference"), dict) else None,
             )),
             "extensions": _extensions(_pick(meta.get("extensions"), summary.get("extensions"))),
+            "environment_mode": environment_mode,
+            "environment_shared": environment_shared,
         })
     return entries
 
@@ -304,6 +318,15 @@ def _ext_text(extensions) -> str:
     return _e(", ".join(parts))
 
 
+def _env_cell(entry: dict) -> str:
+    """Nur Kennzeichnung, nie Inhalte: Details offengelegt oder zurückgehalten."""
+    if entry.get("environment_shared"):
+        return '<span class="env env-open">Details offengelegt</span>'
+    if entry.get("environment_mode") == "details":
+        return '<span class="env env-hold">Details zurückgehalten</span>'
+    return "–"
+
+
 def _energy_text(energy) -> str:
     if not isinstance(energy, dict):
         return "–"
@@ -327,13 +350,14 @@ def _time_tokens_text(entry: dict) -> str:
 
 def _rows(entries: list[dict]) -> str:
     if not entries:
-        return '<tr><td colspan="12" class="empty">Keine Läufe gefunden.</td></tr>'
+        return '<tr><td colspan="13" class="empty">Keine Läufe gefunden.</td></tr>'
     rows = []
     for index, entry in enumerate(entries, start=1):
         trust = entry.get("trust")
         repro = entry.get("reproduction")
         searchable = " ".join(str(entry.get(k) or "") for k in (
-            "run_id", "model", "profile", "backend", "trust", "reproduction"))
+            "run_id", "model", "profile", "backend", "trust", "reproduction",
+            "environment_mode"))
         cells = [
             f'<td class="num">{index}</td>',
             f'<td><strong>{_e(entry.get("model"))}</strong>'
@@ -344,6 +368,7 @@ def _rows(entries: list[dict]) -> str:
             f'<td class="num">{_ci_text(entry.get("ci"))}</td>',
             f'<td>{_trust_cell(trust)}</td>',
             f'<td>{_repro_cell(repro)}</td>',
+            f'<td>{_env_cell(entry)}</td>',
             f'<td>{_e(entry.get("backend") or "–")}</td>',
             f'<td>{_ext_text(entry.get("extensions"))}</td>',
             f'<td class="num">{_energy_text(entry.get("energy"))}</td>',
@@ -380,7 +405,7 @@ def render_html(payload: dict) -> str:
 </div>
 <table id="lb"><thead><tr>
 <th class="num">Rang</th><th>Modell</th><th class="num">Score</th><th class="num">pass^k</th>
-<th class="num">95 %-CI</th><th>Trust</th><th>Reproduktion</th><th>Backend</th>
+<th class="num">95 %-CI</th><th>Trust</th><th>Reproduktion</th><th>Umgebung</th><th>Backend</th>
 <th>Extensions</th><th class="num">Energie</th><th class="num">Zeit/Tokens</th><th>Zeit</th>
 </tr></thead><tbody>
 {_rows(entries)}

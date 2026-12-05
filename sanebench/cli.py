@@ -333,14 +333,101 @@ def cmd_autotune(args) -> int:
     return 0
 
 
+def _print_findings(findings: list[dict], limit: int = 20) -> None:
+    for finding in findings[:limit]:
+        print(f"  - {finding.get('severity')}/{finding.get('kind')} "
+              f"(Zeile {finding.get('line')}): {finding.get('match')}")
+    if len(findings) > limit:
+        print(f"  … {len(findings) - limit} weitere")
+
+
 def cmd_publish(args) -> int:
     from . import bundle
 
     run_dir = report.find_run(args.run)
+    summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    meta = summary.get("meta") or {}
+    meta_mode = meta.get("environment_mode") or "fingerprint"
+    original_hash = meta.get("environment_hash")
+    # Details nie automatisch: nur ein explizites --share-env details gibt sie frei.
+    mode = args.share_env or (meta_mode if meta_mode in ("none", "fingerprint")
+                              else "fingerprint")
+
+    raw = environment.load_raw(run_dir)
+    shared = environment.load_shared(run_dir)
+
+    if args.preview:
+        source = shared if (args.use_shared and shared is not None) else (raw or shared)
+        if source is None:
+            print("Keine Detail-Fassung vorhanden (environment.raw.json fehlt).")
+            return 2
+        prepared = environment.prepare_shared(source)
+        lines = json.dumps(prepared["data"], ensure_ascii=False,
+                           indent=2, sort_keys=True).splitlines()
+        print("\n".join(lines[:200]))
+        if len(lines) > 200:
+            print(f"… {len(lines) - 200} Zeilen gekürzt")
+        print(f"Funde: {len(prepared['findings'])}"
+              f"{' (kritisch)' if prepared['critical'] else ''}")
+        _print_findings(prepared["findings"])
+        return 0
+
+    if args.edit_env:
+        if raw is None:
+            print("Keine Rohfassung vorhanden (environment.raw.json fehlt).")
+            return 2
+        prepared = environment.prepare_shared(raw)
+        path = environment.save_shared(run_dir, prepared["data"])
+        print(f"Redigierte Fassung geschrieben: {path}")
+        print("Bitte extern bearbeiten, dann mit --use-shared veröffentlichen.")
+        _print_findings(prepared["findings"])
+        return 0
+
+    payload = None
+    prepared = None
+    if not args.without_env and mode == "details":
+        if args.use_shared:
+            if shared is None:
+                print("Keine environment.shared.json vorhanden – zuerst --edit-env.")
+                return 2
+            source = shared
+        else:
+            if raw is None:
+                print("Keine Rohfassung vorhanden (environment.raw.json fehlt).")
+                print("Details nur mit --share-env details und vorhandener Rohfassung.")
+                return 2
+            source = raw
+        prepared = environment.prepare_shared(source)
+        if prepared["critical"]:
+            print("Kritischer Fund in den Umgebungs-Details – keine Veröffentlichung.")
+            _print_findings(prepared["findings"])
+            print("Optionen: --edit-env (Details bearbeiten) oder "
+                  "--without-env (ohne Details veröffentlichen).")
+            return 1
+        if prepared["findings"] and not args.yes:
+            print("Warnungen in den Umgebungs-Details:")
+            _print_findings(prepared["findings"])
+            print("Mit --yes bestätigen oder --without-env wählen.")
+            return 1
+        payload = prepared["data"]
+
+    published_mode = "details" if payload is not None else (
+        "fingerprint" if mode == "details" else mode)
     out = Path(args.out) if args.out else None
-    path = bundle.build_bundle(run_dir, out)
+    path = bundle.build_bundle(
+        run_dir, out,
+        environment_payload=payload,
+        environment_mode=published_mode,
+        environment_hash=original_hash,
+        environment_shared_hash=(environment.fingerprint(payload)
+                                 if payload is not None else None),
+    )
     ok, problems = bundle.verify_bundle(path)
     size = path.stat().st_size / 1024
+    print(f"Modus: {published_mode}")
+    print(f"environment_hash: {original_hash or '–'}")
+    if payload is not None:
+        print(f"environment_shared_hash: {environment.fingerprint(payload)}")
     print(t("publish.bundle", path=path, size=f"{size:.0f}"))
     print(t("publish.check_ok") if ok else t("publish.check_problems", count=len(problems)))
     for p in problems[:10]:
@@ -348,6 +435,7 @@ def cmd_publish(args) -> int:
     if args.public:
         print(t("publish.public_hint"))
     return 0 if ok else 1
+
 
 
 def cmd_verify(args) -> int:
@@ -905,6 +993,18 @@ def main(argv=None) -> int:
     sp.add_argument("run", help="Run-ID oder 'latest'")
     sp.add_argument("--out", help="Zielpfad der Zip-Datei")
     sp.add_argument("--public", action="store_true", help="öffentliche Sichtung markieren")
+    sp.add_argument("--share-env", choices=list(environment.SHARE_ENV_MODES),
+                    help="Umgebungs-Details: details nur explizit (Default: meta.environment_mode)")
+    sp.add_argument("--preview", action="store_true",
+                    help="redigierte Detail-Fassung und Funde zeigen")
+    sp.add_argument("--edit-env", action="store_true",
+                    help="redigierte Fassung als environment.shared.json schreiben")
+    sp.add_argument("--use-shared", action="store_true",
+                    help="vorhandene environment.shared.json verwenden und erneut prüfen")
+    sp.add_argument("--without-env", action="store_true",
+                    help="Bundle ohne Details (Fingerprint bleibt)")
+    sp.add_argument("--yes", action="store_true",
+                    help="Warnungen (nicht kritische Funde) bestätigen")
     sp.set_defaults(func=cmd_publish)
 
     sp = sub.add_parser("verify", help="Bundle-Hashes prüfen")

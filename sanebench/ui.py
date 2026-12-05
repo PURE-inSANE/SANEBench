@@ -19,7 +19,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, parse_qsl, unquote, urlencode, urlparse
 
-from . import autotune, bundle, checks, config, i18n, store
+from . import autotune, bundle, checks, config, environment, i18n, store
 from .studio import Studio
 
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -58,6 +58,10 @@ button:disabled{opacity:.5;cursor:default}
 code{color:#b9c7e6}.muted{color:var(--dim)}
 pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;
 overflow:auto;white-space:pre-wrap}
+.envbox{width:100%;min-height:55vh;background:var(--card);border:1px solid var(--line);
+color:var(--txt);border-radius:10px;padding:12px;font:13px/1.45 Consolas,monospace;
+white-space:pre;overflow:auto}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 """
 
 _LAYOUT = """<!doctype html>
@@ -137,9 +141,17 @@ document.addEventListener('click', async e=>{
   try{
     const r=await fetch('/api/publish/'+encodeURIComponent(id),{method:'POST'});
     const d=await r.json();
-    if(!r.ok){ out.textContent=I18N.error.replace('{message}', d.error||r.status); }
+    if(!r.ok){
+      let msg=d.error||r.status;
+      if(d.options) msg+='\\nOptionen: '+d.options.join(', ');
+      out.textContent=I18N.error.replace('{message}', msg);
+      if(d.options && d.options.indexOf('edit')>=0){
+        out.textContent += '\\n'+I18N.edit_hint;
+      }
+    }
     else{
       let txt=I18N.check.replace('{state}', d.ok?I18N.ok:I18N.failed)+'\\n'+I18N.bundle.replace('{path}', d.bundle);
+      if(d.environment_mode) txt=I18N.mode.replace('{mode}', d.environment_mode)+'\\n'+txt;
       if(d.problems && d.problems.length) txt+='\\n- '+d.problems.join('\\n- ');
       out.textContent=txt;
     }
@@ -147,6 +159,46 @@ document.addEventListener('click', async e=>{
   b.disabled=false;
 });
 """
+
+_ENV_SCRIPT = """
+const I18N=__I18N__;
+const id=__RUN_ID__;
+const area=document.getElementById('env');
+const findings=document.getElementById('findings');
+const status=document.getElementById('state');
+function show(d){
+  if(d.error){ status.textContent=I18N.error.replace('{message}', d.error); return; }
+  area.value=JSON.stringify(d.environment,null,2);
+  const list=d.findings||[];
+  findings.textContent=list.length
+    ? list.map(f=>'- '+f.severity+'/'+f.kind+' (Zeile '+f.line+'): '+f.match).join('\\n')
+    : I18N.none;
+  status.textContent=I18N.scan
+    .replace('{count}', list.length)
+    .replace('{critical}', d.critical?I18N.critical:I18N.clear);
+}
+async function load(){
+  try{ show(await (await fetch('/api/environment/'+encodeURIComponent(id))).json()); }
+  catch(e){ status.textContent=I18N.error.replace('{message}', e); }
+}
+async function save(){
+  let data;
+  try{ data=JSON.parse(area.value); }
+  catch(e){ status.textContent=I18N.invalid_json; return; }
+  status.textContent=I18N.checking;
+  try{
+    const r=await fetch('/api/environment/'+encodeURIComponent(id),{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(data)});
+    const d=await r.json();
+    if(!r.ok){ status.textContent=I18N.error.replace('{message}', d.error||r.status); return; }
+    show(d);
+  }catch(e){ status.textContent=I18N.error.replace('{message}', e); }
+}
+document.getElementById('save').onclick=save;
+load();
+"""
+
 
 
 def _e(value) -> str:
@@ -422,13 +474,20 @@ def _publish_page(path: str = "/publish", query: str = "") -> str:
         rows = []
         for run in runs:
             run_id = str(run.get("run_id") or "")
+            actions = (f'<button class="bundle" data-run="{_e(run_id)}">'
+                       f'{_e(i18n.t("ui.publish.bundle"))}</button>')
+            if _valid_run_id(run_id):
+                run_dir = config.RESULTS_DIR / run_id
+                if (run_dir / environment.RAW_NAME).is_file() or (
+                        run_dir / environment.SHARED_NAME).is_file():
+                    actions += (f' <a href="{_e("/publish/env/" + run_id)}">'
+                                f'{_e(i18n.t("ui.publish.edit_env"))}</a>')
             rows.append([
                 f"<code>{_e(run_id)}</code>",
                 _e(run.get("model")),
                 _e(run.get("tests") if run.get("tests") is not None else "–"),
                 _e(run.get("started")),
-                f'<button class="bundle" data-run="{_e(run_id)}">'
-                f'{_e(i18n.t("ui.publish.bundle"))}</button>',
+                actions,
             ])
         parts.append(_table([i18n.t("ui.col.run"), i18n.t("ui.col.model"),
                              i18n.t("ui.col.tests"), i18n.t("ui.col.time"), ""], rows))
@@ -439,9 +498,38 @@ def _publish_page(path: str = "/publish", query: str = "") -> str:
         "ok": i18n.t("ui.publish.ok"),
         "failed": i18n.t("ui.publish.failed"),
         "bundle": i18n.t("ui.publish.bundle_line"),
+        "mode": i18n.t("ui.publish.mode"),
+        "edit_hint": i18n.t("ui.publish.critical_hint"),
         "error": i18n.t("ui.error"),
     }))
     return _page(i18n.t("ui.nav.publish"), "".join(parts), "publish", script, path, query)
+
+
+def _env_page(run_id: str, path: str = "/publish", query: str = "") -> str:
+    """Große editierbare Textarea für die redigierte Detail-Fassung."""
+    parts = [
+        f"<h1>{_e(i18n.t('ui.publish.env_title', run=run_id))}</h1>",
+        f'<div class="sub">{_e(i18n.t("ui.publish.env_subtitle"))}</div>',
+        '<textarea id="env" class="envbox" spellcheck="false"></textarea>',
+        '<div class="actions">'
+        f'<button id="save">{_e(i18n.t("ui.publish.recheck"))}</button>'
+        f'<a href="/publish">{_e(i18n.t("ui.publish.back"))}</a></div>',
+        '<pre id="findings"></pre>',
+        '<pre id="state"></pre>',
+    ]
+    script = (_ENV_SCRIPT
+              .replace("__I18N__", _js_json({
+                  "scan": i18n.t("ui.publish.scan"),
+                  "critical": i18n.t("ui.publish.critical"),
+                  "clear": i18n.t("ui.publish.clear"),
+                  "none": i18n.t("ui.publish.no_findings"),
+                  "checking": i18n.t("ui.publish.checking"),
+                  "invalid_json": i18n.t("ui.publish.invalid_json"),
+                  "error": i18n.t("ui.error"),
+              }))
+              .replace("__RUN_ID__", _js_json(run_id)))
+    return _page(run_id, "".join(parts), "publish", script, path, query)
+
 
 
 # --------------------------------------------------------------------------
@@ -545,6 +633,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, _autotune_status())
         if path == "/publish":
             return self._send_html(200, _publish_page(path, query))
+        if path.startswith("/publish/env/"):
+            run_id = unquote(path[len("/publish/env/"):])
+            if not _valid_run_id(run_id):
+                return self._send_json(400, {"error": "ungültige Run-ID"})
+            if not (config.RESULTS_DIR / run_id / "summary.json").is_file():
+                return self._send_json(404, {"error": "run not found"})
+            return self._send_html(200, _env_page(run_id, path, query))
+        if path.startswith("/api/environment/"):
+            return self._environment_get(unquote(path[len("/api/environment/"):]))
         if path.startswith("/run/"):
             return self._run_page(unquote(path[len("/run/"):]), path, query)
         return self._send_json(404, {"error": "not found"})
@@ -556,9 +653,86 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(200, _autotune_status())
             return self._send_json(409, {"error": "Autotune läuft bereits",
                                          "status": _autotune_status()})
+        if path.startswith("/api/environment/"):
+            return self._environment_post(unquote(path[len("/api/environment/"):]))
         if path.startswith("/api/publish/"):
             return self._publish(unquote(path[len("/api/publish/"):]))
         return self._send_json(404, {"error": "not found"})
+
+    def _read_body(self, limit: int = 1 << 20) -> bytes:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ValueError("Content-Length ungültig") from None
+        if length < 0:
+            raise ValueError("Content-Length ungültig")
+        if length > limit:
+            raise OverflowError(f"Anfrage zu groß (max. {limit} Bytes)")
+        return self.rfile.read(length) if length else b""
+
+    def _json_body(self) -> dict:
+        raw = self._read_body()
+        if not raw:
+            return {}
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("JSON-Objekt erwartet")
+        return data
+
+    @staticmethod
+    def _meta(run_dir) -> dict:
+        try:
+            summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        meta = summary.get("meta")
+        return meta if isinstance(meta, dict) else {}
+
+    def _environment_payload(self, run_dir, prepared: dict, meta: dict) -> dict:
+        return {
+            "run_id": run_dir.name,
+            "environment": prepared["data"],
+            "findings": prepared["findings"],
+            "critical": bool(prepared["critical"]),
+            "environment_mode": meta.get("environment_mode"),
+            "environment_hash": meta.get("environment_hash"),
+            "environment_shared_hash": environment.fingerprint(prepared["data"]),
+        }
+
+    def _environment_get(self, run_id: str) -> None:
+        if not _valid_run_id(run_id):
+            return self._send_json(400, {"error": "ungültige Run-ID"})
+        run_dir = config.RESULTS_DIR / run_id
+        if not (run_dir / "summary.json").is_file():
+            return self._send_json(404, {"error": "run not found"})
+        source = environment.load_shared(run_dir)
+        if source is None:
+            source = environment.load_raw(run_dir)
+        if source is None:
+            return self._send_json(404, {"error": "keine Umgebungs-Details vorhanden"})
+        prepared = environment.prepare_shared(source)
+        return self._send_json(200, self._environment_payload(
+            run_dir, prepared, self._meta(run_dir)))
+
+    def _environment_post(self, run_id: str) -> None:
+        if not _valid_run_id(run_id):
+            return self._send_json(400, {"error": "ungültige Run-ID"})
+        run_dir = config.RESULTS_DIR / run_id
+        if not (run_dir / "summary.json").is_file():
+            return self._send_json(404, {"error": "run not found"})
+        try:
+            data = self._json_body()
+        except OverflowError as exc:
+            return self._send_json(413, {"error": str(exc)})
+        except (ValueError, UnicodeDecodeError) as exc:
+            return self._send_json(400, {"error": f"JSON ungültig: {exc}"})
+        try:
+            environment.save_shared(run_dir, data)
+        except (OSError, TypeError) as exc:
+            return self._send_json(400, {"error": f"Speichern fehlgeschlagen: {exc}"})
+        prepared = environment.prepare_shared(data)
+        return self._send_json(200, self._environment_payload(
+            run_dir, prepared, self._meta(run_dir)))
 
     def _publish(self, run_id: str) -> None:
         if not _valid_run_id(run_id):
@@ -566,12 +740,58 @@ class Handler(BaseHTTPRequestHandler):
         run_dir = config.RESULTS_DIR / run_id
         if not (run_dir / "summary.json").is_file():
             return self._send_json(404, {"error": "run not found"})
+        query = parse_qs(urlparse(self.path).query)
         try:
-            out = bundle.build_bundle(run_dir)
+            body = self._json_body()
+        except OverflowError as exc:
+            return self._send_json(413, {"error": str(exc)})
+        except (ValueError, UnicodeDecodeError) as exc:
+            return self._send_json(400, {"error": f"JSON ungültig: {exc}"})
+
+        def _flag(name: str) -> bool:
+            value = body.get(name, (query.get(name) or [""])[0])
+            if isinstance(value, bool):
+                return value
+            return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+        requested = body.get("share_env") or (query.get("share_env") or [None])[0]
+        details = requested == "details"
+        without = _flag("without")
+        meta = self._meta(run_dir)
+
+        payload = None
+        if details and not without:
+            source = environment.load_shared(run_dir)
+            if source is None:
+                source = environment.load_raw(run_dir)
+            if source is None:
+                return self._send_json(400, {"error": "keine Umgebungs-Details vorhanden"})
+            prepared = environment.prepare_shared(source)
+            if prepared["critical"]:
+                return self._send_json(409, {
+                    "error": "kritischer Fund in den Umgebungs-Details",
+                    "options": ["edit", "without"],
+                })
+            payload = prepared["data"]
+
+        mode = "details" if payload is not None else "fingerprint"
+        try:
+            out = bundle.build_bundle(
+                run_dir, environment_payload=payload, environment_mode=mode,
+                environment_hash=meta.get("environment_hash"),
+                environment_shared_hash=(environment.fingerprint(payload)
+                                         if payload is not None else None))
             ok, problems = bundle.verify_bundle(out)
         except (Exception, SystemExit) as exc:
             return self._send_json(500, {"error": str(exc)[:300]})
-        return self._send_json(200, {"ok": ok, "bundle": str(out), "problems": problems})
+        return self._send_json(200, {
+            "ok": ok, "bundle": str(out), "problems": problems,
+            "environment_mode": mode,
+            "environment_hash": meta.get("environment_hash"),
+            "environment_shared_hash": (environment.fingerprint(payload)
+                                        if payload is not None else None),
+        })
+
 
     def _run_page(self, run_id: str, path: str = "/", query: str = "") -> None:
         if not _valid_run_id(run_id):

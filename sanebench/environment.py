@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import platform
 import re
 from pathlib import Path
@@ -18,6 +19,8 @@ from urllib.parse import urlsplit, urlunsplit
 from . import config
 
 SHARE_ENV_MODES = ("none", "fingerprint", "details")
+RAW_NAME = "environment.raw.json"
+SHARED_NAME = "environment.shared.json"
 
 # --------------------------------------------------------------------------
 # Secrets / Warnsignale
@@ -210,6 +213,90 @@ def canonical(env: dict) -> str:
 def fingerprint(env: dict) -> str:
     """``environment_hash`` – SHA-256 über die kanonische Form."""
     return hashlib.sha256(canonical(env).encode("utf-8")).hexdigest()
+
+
+# --------------------------------------------------------------------------
+# Detail-Fassung: Roh lesen, redigiert speichern, gemeinsam vorbereiten
+# --------------------------------------------------------------------------
+
+def load_raw(run_dir: Path) -> dict | None:
+    """Lokale Rohfassung eines Runs lesen; fehlt/defekt -> ``None``."""
+    return _load_json_file(Path(run_dir) / RAW_NAME)
+
+
+def load_shared(run_dir: Path) -> dict | None:
+    """Freigegebene (redigierte/editierte) Fassung lesen; fehlt -> ``None``."""
+    return _load_json_file(Path(run_dir) / SHARED_NAME)
+
+
+def _load_json_file(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def save_shared(run_dir: Path, data: dict) -> Path:
+    """Redigierte Fassung atomar als ``environment.shared.json`` schreiben."""
+    if not isinstance(data, dict):
+        raise TypeError("environment.shared.json erwartet ein JSON-Objekt")
+    path = Path(run_dir) / SHARED_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def _scan_value(value, findings: list[dict]) -> None:
+    if isinstance(value, str):
+        findings.extend(scan_text(value))
+    elif isinstance(value, list):
+        for item in value:
+            _scan_value(item, findings)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _scan_value(item, findings)
+
+
+def _merge_findings(*groups: list[dict]) -> list[dict]:
+    merged: list[dict] = []
+    seen: set[tuple] = set()
+    for group in groups:
+        for finding in group or []:
+            key = (finding.get("severity"), finding.get("kind"),
+                   finding.get("line"), finding.get("match"))
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(finding)
+    merged.sort(key=lambda f: (f.get("line", 0), f.get("severity", ""),
+                               f.get("kind", "")))
+    return merged
+
+
+def prepare_shared(raw_env: dict, home: str | None = None) -> dict:
+    """Redigierte Fassung plus erneuter Scan.
+
+    Rückgabe: ``{"data": dict, "findings": list, "critical": bool}``.
+    ``critical`` ist True, sobald mindestens ein Fund ``severity == "critical"``
+    hat – dann darf ohne ausdrückliche Entscheidung nichts veröffentlicht werden.
+    Die Findings enthalten nur maskierte Treffer, nie Rohwerte.
+    """
+    if not isinstance(raw_env, dict):
+        raise TypeError("prepare_shared erwartet ein JSON-Objekt")
+    home_value = home if home is not None else str(config.HOME)
+    redacted, found_raw = redact_environment(raw_env, home=home_value)
+    # Zweiter Scan auf der redigierten Fassung: harte Reste (z. B. aus einer
+    # manuell editierten Datei) werden ebenfalls erkannt.
+    residual: list[dict] = []
+    _scan_value(redacted, residual)
+    findings = _merge_findings(found_raw, residual)
+    critical = any(f.get("severity") == "critical" for f in findings)
+    return {"data": redacted, "findings": findings, "critical": critical}
+
 
 
 # --------------------------------------------------------------------------

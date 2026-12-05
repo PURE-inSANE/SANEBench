@@ -54,6 +54,13 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m sanebench --share-env fingerprint run --profile quick
 .\.venv\Scripts\python.exe -m sanebench --share-env details run --profile quick
 
+# Umgebungs-Details veröffentlichen: erst redigierte Vorschau, dann editieren/prüfen
+.\.venv\Scripts\python.exe -m sanebench publish latest --preview
+.\.venv\Scripts\python.exe -m sanebench publish latest --edit-env
+.\.venv\Scripts\python.exe -m sanebench publish latest --share-env details --use-shared
+# Kritischer Fund: Run trotzdem veröffentlichen, aber ohne Details
+.\.venv\Scripts\python.exe -m sanebench publish latest --without-env
+
 # Modell laden (optimierte Offload-Parameter aus profiles.yaml)
 .\.venv\Scripts\python.exe -m sanebench load --profile qwen4-35b-a3b-ud-q4_k_m
 

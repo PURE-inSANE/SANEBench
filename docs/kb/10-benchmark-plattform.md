@@ -182,6 +182,44 @@ Drei Modi (`sanebench --share-env … run`):
 | `details` | vollständiger Fingerprint | `environment.raw.json` **nur lokal** |
 
 `environment.raw.json` enthält die unredigierte Fassung, wird aber von `bundle.build_bundle`
-ausgeschlossen und darf nicht veröffentlicht werden. Die Detail-Veröffentlichung folgt in
-Teil 2.
+ausgeschlossen und darf nicht veröffentlicht werden.
+
+### 9.1 Details veröffentlichen (Redaktion → Vorschau → Edit → Re-Scan)
+
+Details gehen **nur pro Lauf und nur explizit** (`--share-env details`) ins Bundle. Der
+Default bleibt der Fingerprint; ein Run mit `environment_mode: details` wird ohne
+ausdrückliches Flag als Fingerprint veröffentlicht.
+
+```
+run (--share-env details)  → environment.raw.json (nur lokal)
+  → publish --preview      → redigierte Fassung + Funde anzeigen
+  → publish --edit-env     → environment.shared.json (extern editierbar, Original unverändert)
+  → publish --use-shared   → erneuter Scan der bearbeiteten Fassung
+      ├─ kritisch          → Exit 1, nichts veröffentlicht
+      │                      Optionen: --edit-env oder --without-env
+      └─ unbedenklich      → environment.json im Bundle, zwei Hashes
+```
+
+- **Automatische Redaktion:** Secrets werden maskiert (`[REDACTED]`), Home-Pfade zu `~`,
+  URL-Query und Userinfo entfernt. `prepare_shared` liefert `data`, `findings` und
+  `critical` (mindestens ein Fund mit `severity == "critical"`).
+- **Vorschau/Edit:** `--preview` zeigt die gekürzte JSON-Fassung (200 Zeilen) und die Funde,
+  Exit 0. `--edit-env` schreibt `environment.shared.json` und nennt den Pfad; das Original
+  `environment.raw.json` bleibt unverändert.
+- **Erneuter Scan:** `--use-shared` prüft die bearbeitete Datei neu. Kritische Funde
+  blockieren mit Exit 1 und den Optionen `--edit-env` / `--without-env`; Warnungen
+  (z. B. `javascript:`, `<script>`) verlangen `--yes`.
+- **Run bleibt veröffentlichbar:** `--without-env` baut das Bundle ohne `environment.json`
+  (Fingerprint bleibt), der Run selbst wird nicht blockiert.
+- **Zwei Hashes:** `environment_hash` (Original aus `summary.json`) und
+  `environment_shared_hash` (SHA-256 über die kanonische, redigierte/editierte Fassung).
+  Beide stehen in `manifest.json` und `checksums.json`; `sanebench verify` prüft sie.
+- **Bundle:** enthält ausschließlich `environment.json` (freigegebene Fassung).
+  `environment.raw.json` und `environment.shared.json` bleiben lokal.
+- **UI:** `/publish` verlinkt je Lauf mit Rohfassung auf „Details bearbeiten" – eine große
+  editierbare Textarea mit „Erneut prüfen". `GET/POST /api/environment/<run_id>` liefern
+  bzw. speichern die Fassung (max. 1 MB, JSON-Objekt); `POST /api/publish/<run_id>`
+  veröffentlicht standardmäßig ohne Details, `share_env=details` liefert bei kritischem
+  Fund HTTP 409 mit `options: ["edit", "without"]`.
+
 
