@@ -207,6 +207,26 @@ def cmd_verify(args) -> int:
     return 1
 
 
+def cmd_estimate(args) -> int:
+    from . import estimate as est
+
+    cats = args.categories
+    if args.profile:
+        prof = config.RUN_PROFILES.get(args.profile)
+        if not prof:
+            print(f"Unbekanntes Profil '{args.profile}'")
+            return 2
+        cats = prof["categories"]
+    result = est.estimate(cats, limit=args.limit, repeats=args.repeat)
+    print(f"Tests: {result['tests']} × {args.repeat} Versuch(e)")
+    print(f"Dauer: ~{result['minutes']:.0f} min  "
+          f"(Annahme: {result['assumed_prefill_tps']:.0f} tok/s Prefill, "
+          f"{result['assumed_decode_tps']:.1f} tok/s Decode, Quelle: {result['source']})")
+    for cat, data in sorted(result["categories"].items()):
+        print(f"  {cat:<20} {data['tests']:>3} Tests  ~{data['seconds']/60:.1f} min")
+    return 0
+
+
 def cmd_ui(args) -> int:
     from .ui import serve
     serve(port=args.port, host=args.host, open_browser=not args.no_browser)
@@ -269,6 +289,13 @@ def main(argv=None) -> int:
     sp = sub.add_parser("replay", help="Gespeicherte Antworten offline neu bewerten")
     sp.add_argument("--run", default="latest")
     sp.set_defaults(func=cmd_replay)
+
+    sp = sub.add_parser("estimate", help="Dauer eines Laufs schätzen")
+    sp.add_argument("--profile", choices=list(config.RUN_PROFILES))
+    sp.add_argument("--categories")
+    sp.add_argument("--limit", type=int)
+    sp.add_argument("--repeat", type=int, default=1)
+    sp.set_defaults(func=cmd_estimate)
 
     sp = sub.add_parser("ui", help="Lokale Web-Oberfläche starten")
     sp.add_argument("--port", type=int, default=8420)
