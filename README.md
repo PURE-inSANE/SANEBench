@@ -44,7 +44,6 @@ profiles.yaml      Ladeprofile (Offload-/Kontext-Parameter) und Profil-Sets
 docs/              API-Notizen, Methodik
 docs/kb/           Wissensdatenbank (Einstieg: docs/kb/README.md)
 docs/plan/         Ausbauplan (roadmap.md)
-scripts/           Startskripte für Unsloth Studio + Qwen4
 results/           Messläufe (nicht versioniert)
 ```
 

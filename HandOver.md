@@ -104,7 +104,6 @@ docs/studio-api.md   API-Kurzreferenz
 docs/methodology.md  Messmethodik
 tests/               Unit-Tests der Check-Engine
 results/             Messläufe (gitignored, außer .gitkeep)
-scripts/             Startskripte für Studio + Qwen4
 ```
 
 ## 5. Umgebung (Kurzfassung)

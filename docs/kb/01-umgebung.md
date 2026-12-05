@@ -33,7 +33,7 @@ dichte 30B-Modelle.
 | Studio-Logs | `%USERPROFILE%\.unsloth\studio\logs\` (Ordner `logs\server` ist gesperrt) |
 | Auth-Secrets | `%USERPROFILE%\.unsloth\studio\auth\` |
 | Modell-Cache (HF) | `C:\Strata\Models\hub` (in Studio: `~/.cache`-Ersatz) |
-| Startskripte | `C:\Users\Cheffe\Scripts\` + Kopie in `scripts/` |
+| Startskripte | `C:\Users\Cheffe\Scripts\` – bewusst **außerhalb** des Projekts (allgemein, nicht projektspezifisch) |
 
 ## Rechte / Eigenheiten
 
