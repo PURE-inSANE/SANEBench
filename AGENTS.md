@@ -34,6 +34,10 @@ Vor jedem Lauf: `sanebench estimate` für die Dauer. Vor `publish`: `sanebench v
 - Keine GPU-Läufe ohne Auftrag, keine Änderung an `suites/` oder `profiles.yaml` ohne Freigabe.
 - `skipped` ist kein Fehlschlag: fehlende Umgebung (z. B. `pbcompiler`) melden, nicht als
   Modellversagen zählen.
+- **Verschachtelte Subagenten:** Vor agentic Tests, die Delegation brauchen, in
+  `~/.config/opencode/opencode.jsonc` `experimental.subagent_depth` auf mindestens 3 setzen
+  (Default 1 blockiert Worker) und OpenCode neu starten. Details:
+  `docs/kb/12-agenten-modus.md` §7. Der Runner-Agentic-Test ist davon nicht betroffen.
 
 ## Befehle
 

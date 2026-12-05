@@ -100,3 +100,38 @@ Plan (JSON, 2–4 Subtasks)
 Beispiel: `voxel-pagoda-agentic` in `suites/visual_code.yaml` (Kategorie `visual`, Exec PureBasic)
 nutzt dieselbe Voxel-Pagode wie `voxel-pagoda-purebasic`. `run --categories visual --test
 voxel-pagoda-agentic` führt nur dieses Item aus.
+
+## 7. Verschachtelte Subagenten in OpenCode (Harness-Test)
+
+Der Agentic-Lauf **in OpenCode** ist die zweite Ebene: Ein Orchestrator-Subagent
+(`voxel-orchestrator`) startet selbst Worker-Subagenten (`voxel-worker`) – beide mit dem
+zu testenden lokalen Modell. Das prüft reale Tool-Nutzung und Delegation, nicht nur
+Chat-Rollen.
+
+Wichtig: OpenCode erlaubt verschachtelte Subagenten standardmäßig **nicht**. Der Versuch
+endet mit:
+
+```
+Subagent depth limit reached (1). Increase "experimental.subagent_depth" to allow nested subagents.
+```
+
+Konfiguration in `~/.config/opencode/opencode.jsonc` (oberste Ebene):
+
+```jsonc
+"experimental": {
+  "subagent_depth": 3
+}
+```
+
+| Punkt | Regel |
+|---|---|
+| Default | `1` – ein Subagent darf **keine** weiteren starten |
+| Agentic-Tests | vor dem Start `subagent_depth >= 3` setzen (Orchestrator → Worker → ggf. Reparatur-Worker) |
+| Obergrenze | 3 reicht für die Voxel-Pagode; höher nur mit explizitem Budget (Worker-Zahl, Zeit, Compile-Versuche) |
+| Wirksamkeit | wird beim Session-/Prozessstart gelesen – nach Änderung OpenCode neu starten |
+| Prüfung | Mini-Test: Orchestrator beauftragen, genau einen Worker zu starten; erwartet `ORCHESTRATOR-OK WORKER-OK` |
+| Abgrenzung | der Runner-Agentic-Test braucht das **nicht**: er delegiert per Chat-Aufruf, nicht per Subagent-Tool |
+
+Die Tiefe wird **vor** jedem Test angepasst, der Delegation benötigt – nicht erst, wenn die
+Fehlermeldung erscheint. Nach dem Test wieder auf den Alltagswert zurückstellen, wenn der
+Test nicht dauerhaft verschachtelt arbeiten soll.
